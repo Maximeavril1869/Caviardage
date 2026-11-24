@@ -1,0 +1,47 @@
+:root {
+  --fond: #14161a;
+  --carte: #1e2127;
+  --bord: #2c3038;
+  --texte: #eef0f3;
+  --discret: #99a0ab;
+  --accent: #5b9dff;
+  --rouge: #ef5350;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--fond); color: var(--texte);
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+main { max-width: 1100px; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 28px) 14px calc(env(safe-area-inset-bottom) + 28px); }
+header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; gap: 10px; }
+h1 { font-size: 24px; margin: 0; }
+.carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 16px;
+  padding: 12px; margin-bottom: 12px; }
+.barre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.modes { display: flex; gap: 6px; }
+.discret { color: var(--discret); }
+.petit { font-size: 13px; }
+.cache { display: none !important; }
+button, .bouton { font: inherit; border: 0; border-radius: 12px; padding: 11px 14px; cursor: pointer;
+  color: var(--texte); background: #2a2e36; display: inline-block; user-select: none; }
+button:disabled { opacity: .4; }
+button.actif { background: var(--accent); color: #fff; }
+.principal { background: var(--accent); color: #fff; }
+label { display: block; font-size: 13px; color: var(--discret); margin-bottom: 10px; }
+label.bouton { margin: 0; font-size: 16px; color: var(--texte); }
+label.principal { color: #fff; }
+label.case { font-size: 15px; color: var(--texte); }
+textarea { width: 100%; margin-top: 4px; padding: 10px; font: 16px/1.4 inherit; color: var(--texte);
+  background: #12141a; border: 1px solid var(--bord); border-radius: 10px; }
+summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+
+.vue { overflow: auto; background: #3a3d44; border-radius: 12px; border: 1px solid var(--bord);
+  height: 62vh; min-height: 320px; -webkit-overflow-scrolling: touch; margin-bottom: 12px; }
+.cadre-page { position: relative; margin: 10px auto; background: #fff; }
+.cadre-page canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#cvZones { touch-action: none; }
+.vue.defiler #cvZones { pointer-events: none; }
+.etat { min-height: 1.4em; margin: 0 0 8px; color: var(--discret); }
+.etat.ok { color: #3ecf8e; }
+.etat.alerte { color: #f2933a; }
+.rapport { background: #12141a; border: 1px solid var(--bord); border-radius: 12px; padding: 10px;
+  white-space: pre-wrap; font: 13px/1.4 ui-monospace, Menlo, monospace; margin: 0 0 12px; }

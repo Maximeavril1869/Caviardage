@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Caviardage">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<title>Caviardage</title>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Caviardage PDF</h1>
+    <span class="discret">100 % local · v<span id="version"></span></span>
+  </header>
+
+  <div id="chargement" class="carte">Chargement du moteur PDF…</div>
+
+  <section id="appli" class="cache">
+    <div class="carte barre">
+      <label class="bouton principal">Ouvrir un PDF
+        <input id="fichier" type="file" accept="application/pdf,.pdf" hidden>
+      </label>
+      <button id="prec">◀</button>
+      <span id="infoPage" class="discret">–</span>
+      <button id="suiv">▶</button>
+      <button id="zoomMoins">−</button>
+      <span id="infoZoom" class="discret">100 %</span>
+      <button id="zoomPlus">+</button>
+    </div>
+
+    <div class="carte barre">
+      <div class="modes" role="group" aria-label="Outil">
+        <button id="modeRect" class="actif">▭ Rectangle</button>
+        <button id="modeMot">Aa Mot</button>
+        <button id="modeMain">✋ Défiler</button>
+      </div>
+      <button id="annuler">↶ Annuler</button>
+      <button id="retablir">↷ Rétablir</button>
+      <button id="ocrPage">OCR de la page</button>
+    </div>
+
+    <div id="zoneVue" class="vue">
+      <div id="cadrePage" class="cadre-page">
+        <canvas id="cvPage"></canvas>
+        <canvas id="cvZones"></canvas>
+      </div>
+    </div>
+
+    <div class="carte barre">
+      <button id="enregistrer" class="principal">Enregistrer le PDF caviardé</button>
+      <span id="infoZones" class="discret">0 zone</span>
+    </div>
+
+    <p id="etat" class="etat" role="status"></p>
+    <pre id="rapport" class="rapport cache"></pre>
+
+    <details class="carte" id="lot">
+      <summary>Mode lot : masquer des mots dans un ou plusieurs PDF</summary>
+      <label>Mots ou expressions à masquer (un par ligne)
+        <textarea id="mots" rows="5" placeholder="Dupont&#10;12 rue des Lilas&#10;FR76 3000"></textarea>
+      </label>
+      <label class="case"><input type="checkbox" id="lotOcr" checked> Lire aussi les pages scannées avec l'OCR (plus lent)</label>
+      <div class="barre">
+        <label class="bouton">Choisir des PDF
+          <input id="fichiersLot" type="file" accept="application/pdf,.pdf" multiple hidden>
+        </label>
+        <button id="lancerLot" class="principal" disabled>Caviarder le lot</button>
+        <span id="infoLot" class="discret">Aucun fichier</span>
+      </div>
+    </details>
+
+    <p class="discret petit">Rien n'est envoyé sur le réseau : les PDF restent sur l'iPad.
+      Après l'enregistrement, relis toujours le résultat à l'œil, surtout pour les scans.</p>
+    <p class="discret petit">Moteurs : MuPDF (AGPL-3.0, © Artifex) et Tesseract.js (Apache-2.0), servis depuis ce dossier.</p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

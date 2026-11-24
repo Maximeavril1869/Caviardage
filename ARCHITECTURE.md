@@ -1,0 +1,21 @@
+# Architecture — Caviardage
+
+```
+Caviardage/
+├── redaction_core.py      PC : caviardage PyMuPDF, OCR Tesseract, vérification
+├── redaction_gui.py       PC : interface Tkinter
+├── caviardage_lot.py      PC : mode lot en ligne de commande
+├── verifier_installation.py
+└── ipad/                  PWA (dossier à servir tel quel)
+    ├── index.html, style.css      interface
+    ├── app.js                     interface : pages, zones, annuler, lot, sorties
+    ├── moteur.js                  moteur : MuPDF, mots, recherche, OCR, caviardage, vérification
+    ├── sw.js, manifest.webmanifest  hors ligne / installation
+    ├── icons/
+    └── vendor/
+        ├── mupdf/                 MuPDF WASM (AGPL)
+        └── tesseract/             Tesseract.js, cœur WASM, données fra + eng
+```
+
+Flux : PDF ouvert → rendu en canvas → zones en points PDF → copie du document → annotations « Redact » + `applyRedactions` (texte supprimé, pixels noircis) → enregistrement → relecture : plus aucun mot sous les zones.
+Pages scannées : OCR (Tesseract.js) pour obtenir des mots et leurs positions ; les pixels sont noircis, à vérifier à l'œil.
