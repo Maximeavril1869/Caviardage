@@ -13,4 +13,4 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.
-- Décider de la licence (MuPDF est AGPL).
+- Dépôt rendu public pour GitHub Pages ; mention « Tous droits réservés » retirée (25/11/2026). Les moteurs gardent leur licence (MuPDF AGPL).
