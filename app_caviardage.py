@@ -16,7 +16,7 @@ from streamlit_image_coordinates import streamlit_image_coordinates
 
 import redaction_core as core
 
-APP_VERSION = "3.3.0"
+APP_VERSION = "3.4.0"
 
 st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
 
@@ -51,46 +51,57 @@ def nouvelle_zone(page, rect, source, libelle, expr="", contexte=""):
 
 
 def tableau_cochable(nom, lignes, colonne, defaut, signature):
-    """Tableau avec une colonne de cases + commandes pour cocher/décocher plusieurs lignes d'un coup.
-    Renvoie la liste des cases (bool), alignée sur 'lignes'."""
+    """Tableau avec colonne de cases, filtres d'affichage (texte, pages, origine) et cochage en bloc
+    des lignes affichées. Renvoie la liste des cases (bool), alignée sur 'lignes' (toutes, filtrées ou non)."""
     cle_f, cle_s, cle_v = f"flags_{nom}", f"sig_{nom}", f"ver_{nom}"
-    if S.get(cle_s) != signature or len(S.get(cle_f, [])) != len(lignes):
-        S[cle_f], S[cle_s] = [defaut] * len(lignes), signature
+    n = len(lignes)
+    if S.get(cle_s) != signature or len(S.get(cle_f, [])) != n:
+        S[cle_f], S[cle_s] = [defaut] * n, signature
         S[cle_v] = S.get(cle_v, 0) + 1
-    donnees = [{colonne: f, **l} for f, l in zip(S[cle_f], lignes)]
-    edite = st.data_editor(donnees, hide_index=True, width="stretch",
-                           disabled=[k for k in lignes[0]], key=f"ed_{nom}_{S[cle_v]}")
-    flags = [bool(r[colonne]) for r in edite]
+
+    # --- filtres d'affichage ---
+    f1, f2, f3 = st.columns([2, 2, 1.5])
+    texte = f1.text_input("Filtrer par texte", key=f"txt_{nom}", placeholder="ex. Dupont")
+    pages = sorted({l["Page"] for l in lignes})
+    choix_pages = f2.multiselect("Filtrer par page (vide = toutes)", pages, key=f"pg_{nom}_{n}")
+    if "Origine" in lignes[0]:
+        origines = sorted({l["Origine"] for l in lignes})
+        choix_orig = f3.multiselect("Origine", origines, key=f"or_{nom}_{n}")
+    else:
+        choix_orig = []
+    idx = [i for i, l in enumerate(lignes)
+           if (not texte or texte.lower() in " ".join(str(v) for v in l.values()).lower())
+           and (not choix_pages or l["Page"] in choix_pages)
+           and (not choix_orig or l["Origine"] in choix_orig)]
+    filtre_actif = len(idx) != n
+    st.caption(f"{len(idx)} ligne(s) affichée(s) sur {n}." + (" Les boutons ci-dessous ne touchent que les lignes affichées." if filtre_actif else ""))
+
+    if not idx:
+        st.info("Aucune ligne ne correspond aux filtres.")
+        return S[cle_f]
+
+    # --- tableau ---
+    flags = S[cle_f]
+    donnees = [{colonne: flags[i], **lignes[i]} for i in idx]
+    edite = st.data_editor(donnees, hide_index=True, width="stretch", disabled=list(lignes[0]),
+                           key=f"ed_{nom}_{S[cle_v]}_{hash(tuple(idx))}")
+    for k, i in enumerate(idx):
+        flags[i] = bool(edite[k][colonne])
     S[cle_f] = flags
 
-    with st.expander("Cocher / décocher plusieurs lignes à la fois", expanded=len(lignes) > 12):
-        n = len(lignes)
-        c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
-        texte = c1.text_input("Le texte contient", key=f"txt_{nom}_{n}")
-        pages = sorted({l["Page"] for l in lignes})
-        page = c2.selectbox("Page", ["Toutes"] + pages, key=f"pg_{nom}_{n}")
-        de = c3.number_input("De la ligne", 1, n, 1, key=f"de_{nom}_{n}")
-        a = c4.number_input("à la ligne", 1, n, n, key=f"a_{nom}_{n}")
-        masque = [(not texte or texte.lower() in " ".join(str(v) for v in l.values()).lower())
-                  and (page == "Toutes" or l["Page"] == page) and de <= i + 1 <= a
-                  for i, l in enumerate(lignes)]
-        st.caption(f"{sum(masque)} ligne(s) concernée(s) par le filtre ci-dessus (sans filtre : toutes).")
-        b1, b2, b3, b4, b5 = st.columns(5)
-        action = None
-        if b1.button("Cocher le filtre", key=f"b1_{nom}"):
-            action = [True if m else f for f, m in zip(flags, masque)]
-        if b2.button("Décocher le filtre", key=f"b2_{nom}"):
-            action = [False if m else f for f, m in zip(flags, masque)]
-        if b3.button("Tout cocher", key=f"b3_{nom}"):
-            action = [True] * n
-        if b4.button("Tout décocher", key=f"b4_{nom}"):
-            action = [False] * n
-        if b5.button("Inverser", key=f"b5_{nom}"):
-            action = [not f for f in flags]
-        if action is not None:
-            S[cle_f] = action
-            S[cle_v] += 1
-            st.rerun()
+    # --- cochage en bloc des lignes affichées ---
+    b1, b2, b3 = st.columns(3)
+    action = None
+    if b1.button("Cocher les lignes affichées", key=f"b1_{nom}"):
+        action = [True if i in idx else f for i, f in enumerate(flags)]
+    if b2.button("Décocher les lignes affichées", key=f"b2_{nom}"):
+        action = [False if i in idx else f for i, f in enumerate(flags)]
+    if b3.button("Inverser les lignes affichées", key=f"b3_{nom}"):
+        action = [(not f) if i in idx else f for i, f in enumerate(flags)]
+    if action is not None:
+        S[cle_f] = action
+        S[cle_v] += 1
+        st.rerun()
     return S[cle_f]
 
 

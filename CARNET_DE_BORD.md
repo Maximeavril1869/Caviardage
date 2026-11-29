@@ -29,6 +29,10 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 ## 29/11/2026 — Streamlit 3.3.0
 - Cochage multiple dans les deux tableaux (résultats de recherche, zones) : Tout cocher / Tout décocher / Inverser, et « Cocher / Décocher le filtre » (texte contient, page, plage de lignes). Raison : le tableau de Streamlit ne permet de cocher qu'une case à la fois.
 
+## 29/11/2026 — Streamlit 3.4.0
+- Filtres d'affichage dans les tableaux (texte, pages, origine) ; les boutons Cocher / Décocher / Inverser agissent sur les lignes affichées. Remplace les filtres de la 3.3.0 (plage de lignes retirée).
+- Colonne « Origine » = comment la zone a été créée : recherche, mot (clic), rectangle, tout (tout sélectionner).
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.
