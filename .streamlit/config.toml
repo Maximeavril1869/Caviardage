@@ -2,6 +2,7 @@
 address = "127.0.0.1"
 port = 8503
 headless = false
+runOnSave = true
 
 [browser]
 gatherUsageStats = false

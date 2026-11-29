@@ -437,3 +437,23 @@ def traiter_fichier_lot(chemin_entree, chemin_sortie, expressions, avec_ocr=Fals
     appliquer_caviardage(chemin_entree, chemin_sortie, par_page)
     verif = verifier_zones_detail(chemin_entree, chemin_sortie, zones, expressions)
     return {"zones": zones, "verif": verif, "notes": notes, "produit": True}
+
+
+def regrouper_en_lignes(mots):
+    """Regroupe des mots (x0,y0,x1,y1,texte) en lignes : renvoie des tuples (x0,y0,x1,y1,texte de la ligne)."""
+    triés = sorted(mots, key=lambda m: ((m[1] + m[3]) / 2, m[0]))
+    lignes = []
+    for m in triés:
+        cy, h = (m[1] + m[3]) / 2, max(m[3] - m[1], 1)
+        for lig in lignes:
+            if abs(lig["cy"] - cy) < 0.6 * max(h, lig["h"]):
+                lig["mots"].append(m)
+                break
+        else:
+            lignes.append({"cy": cy, "h": h, "mots": [m]})
+    res = []
+    for lig in lignes:
+        ms = sorted(lig["mots"], key=lambda m: m[0])
+        res.append((min(m[0] for m in ms), min(m[1] for m in ms), max(m[2] for m in ms),
+                    max(m[3] for m in ms), " ".join(m[4] for m in ms)))
+    return res

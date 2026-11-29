@@ -22,6 +22,10 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 - Port forcé sur 8503, adresse 127.0.0.1 (config.toml + lanceur .bat).
 - Testé (faux PDF texte et scan, OCR compris) ; le chemin Tesseract Windows de `chemin_tesseract.txt` n'existe que sur le PC du boulot.
 
+## 29/11/2026 — Streamlit 3.2.0
+- « Tout sélectionner » (cette page / tout le document, par mots ou par lignes) : on décoche ensuite en cliquant sur une zone rouge (outil Mot) ou dans la liste. « Désélectionner cette page » ajouté.
+- Rechargement automatique de l'app à chaque modification du code (`runOnSave = true` dans config.toml).
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.

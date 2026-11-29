@@ -16,7 +16,7 @@ from streamlit_image_coordinates import streamlit_image_coordinates
 
 import redaction_core as core
 
-APP_VERSION = "3.1.0"
+APP_VERSION = "3.2.0"
 
 st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
 
@@ -73,6 +73,23 @@ def mots_page(doc, num_page):
     if num_page in S.mots_ocr:
         return S.mots_ocr[num_page], "ocr"
     return core.mots_de_la_page(doc, num_page), "natif"
+
+
+def selectionner_tout(doc, pages, granularite):
+    """Ajoute comme zones tous les mots (ou toutes les lignes) des pages données."""
+    ajoutes, ignorees = 0, []
+    for n in pages:
+        mots, _ = mots_page(doc, n)
+        if not mots:
+            ignorees.append(n + 1)
+            continue
+        elements = core.regrouper_en_lignes(mots) if granularite == "Lignes" else mots
+        for m in elements:
+            ajoutes += nouvelle_zone(n, (m[0] - 0.5, m[1] - 0.5, m[2] + 0.5, m[3] + 0.5), "tout", m[4])
+    msg = f"{ajoutes} zone(s) ajoutée(s). Décoche ce que tu veux garder : clique sur un mot rouge (outil Mot) ou retire-le dans la liste du 3."
+    if ignorees:
+        msg += f" Pages sans texte ignorées (scan, lance l'OCR) : {', '.join(map(str, ignorees))}."
+    S.message = msg
 
 
 def lire_ocr(doc, num_page):
@@ -245,6 +262,18 @@ with onglet_clic:
     st.caption("Cadres bleus = mots reconnus (OCR). Rouge = zones déjà choisies. "
                "Point jaune = premier coin du rectangle." if source_mots == "ocr" else
                "Rouge = zones déjà choisies. Point jaune = premier coin du rectangle.")
+    g1, g2, g3, g4 = st.columns([1.2, 1.4, 1.6, 1.2])
+    granularite = g1.radio("Par", ["Mots", "Lignes"], horizontal=True, label_visibility="collapsed")
+    if g2.button("Tout sélectionner (cette page)"):
+        selectionner_tout(doc, [page_clic], granularite)
+        st.rerun()
+    if g3.button("Tout sélectionner (tout le document)"):
+        selectionner_tout(doc, range(nb_pages), granularite)
+        st.rerun()
+    if g4.button("Désélectionner cette page"):
+        S.zones = [z for z in S.zones if z["page"] != page_clic]
+        S.resultat = None
+        st.rerun()
     img = core.image_page(doc, page_clic, zoom, S.zones,
                           mots if source_mots == "ocr" else None,
                           S.coin[1] if S.coin and S.coin[0] == page_clic else None)
@@ -256,8 +285,15 @@ with onglet_clic:
             echelle = img.width / clic["width"] / zoom
             x, y = clic["x"] * echelle, clic["y"] * echelle
             if mode.startswith("Mot"):
+                dedans = [z for z in S.zones if z["page"] == page_clic and
+                          z["rect"][0] <= x <= z["rect"][2] and z["rect"][1] <= y <= z["rect"][3]]
                 m = core.mot_au_point(mots, x, y, tolerance=4)
-                if m:
+                if dedans:
+                    # un clic sur une zone déjà choisie la retire (pratique après « tout sélectionner »)
+                    S.zones = [z for z in S.zones if z not in dedans]
+                    S.resultat = None
+                    S.message = "Zone retirée."
+                elif m:
                     nouvelle_zone(page_clic, (m[0] - 0.5, m[1] - 0.5, m[2] + 0.5, m[3] + 0.5), "mot", m[4])
                 else:
                     S.message = "Aucun mot à cet endroit."
