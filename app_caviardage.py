@@ -17,7 +17,7 @@ from streamlit_image_coordinates import streamlit_image_coordinates
 
 import redaction_core as core
 
-APP_VERSION = "3.7.1"
+APP_VERSION = "3.7.2"
 
 st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
 
@@ -394,7 +394,7 @@ with onglet_clic:
     img = core.image_page(doc, page_clic, zoom, S.zones,
                           mots if source_mots == "ocr" else None,
                           S.coin[1] if S.coin and S.coin[0] == page_clic else None)
-    clic = streamlit_image_coordinates(img, key=f"clic_{page_clic}_{zoom}_{len(S.zones)}_{S.coin}")
+    clic = streamlit_image_coordinates(img, key=f"clic_{page_clic}_{zoom}")
     if clic and clic.get("x") is not None:
         marque = (page_clic, clic["x"], clic["y"], clic.get("unix_time"))
         if marque != S.dernier_clic:

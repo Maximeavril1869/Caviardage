@@ -52,6 +52,9 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 ## 29/11/2026 — Streamlit 3.7.1 (branche `meme-mot`)
 - Onglet « Chercher des mots » : le document s'affiche en grand au-dessus du bloc de saisie (page, zoom, comme dans « Cliquer sur la page »), sans menu repliable ; il saute à la première page où une occurrence est trouvée.
 
+## 29/11/2026 — Streamlit 3.7.2 (branche `meme-mot`)
+- Correctif : après un clic sur la page (outil Mot, même mot partout), la vue ne saute plus sous le document. Cause : la clé du composant de clic changeait à chaque clic (nombre de zones, coin), il était recréé, la page se raccourcissait un instant et le défilement était ramené en arrière. Clé désormais stable (page + zoom). Mesuré : défilement constant, clics répétés au même endroit toujours pris en compte.
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.
