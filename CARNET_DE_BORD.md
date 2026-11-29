@@ -43,6 +43,12 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 - Onglet « Chercher des mots » : aperçu du document avec les occurrences trouvées en orange et les zones déjà choisies en rouge (plus de recherche à l'aveugle).
 - Testé dans un navigateur : « Dupont » → 2 occurrences sur 2 pages, 2e clic → 0.
 
+## 29/11/2026 — Streamlit 3.7.0 (branche `meme-mot`)
+- Recherche par conditions : contient, ne contient pas, commence par, ne commence pas par, se termine par, ne se termine pas par, est exactement. Plusieurs conditions combinables en ET / OU, testées sur chaque ligne ou chaque mot, casse ignorable.
+- La contre-vérification après caviardage rejoue les conditions sur le PDF produit.
+- L'aperçu de l'onglet recherche est déplié par défaut (il était replié, l'utilisateur ne le voyait pas en 3.6.0).
+- Non fait (non demandé) : expressions régulières, formats prêts à l'emploi ; conditions non disponibles dans le mode lot.
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.

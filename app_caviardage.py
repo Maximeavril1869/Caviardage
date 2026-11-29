@@ -17,7 +17,7 @@ from streamlit_image_coordinates import streamlit_image_coordinates
 
 import redaction_core as core
 
-APP_VERSION = "3.6.0"
+APP_VERSION = "3.7.0"
 
 st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
 
@@ -29,7 +29,7 @@ def init_etat():
     defauts = {
         "chemin": None, "nom": None, "zones": [], "propositions": [], "mots_ocr": {},
         "coin": None, "dernier_clic": None, "resultat": None, "prochain_id": 1,
-        "expressions": [], "message": None,
+        "expressions": [], "regles": None, "message": None,
     }
     for k, v in defauts.items():
         st.session_state.setdefault(k, v)
@@ -132,7 +132,7 @@ def ouvrir_pdf(fichier):
         st.error(f"Impossible d'ouvrir ce PDF : {e}")
         return
     S.update(chemin=chemin, nom=fichier.name, zones=[], propositions=[], mots_ocr={}, coin=None,
-             dernier_clic=None, resultat=None, expressions=[], message=None)
+             dernier_clic=None, resultat=None, expressions=[], regles=None, message=None)
 
 
 def mots_page(doc, num_page):
@@ -281,20 +281,53 @@ st.subheader("2. Repère ce qu'il faut masquer")
 onglet_mots, onglet_clic = st.tabs(["Chercher des mots", "Cliquer sur la page"])
 
 with onglet_mots:
-    saisie = st.text_area("Mots ou expressions à masquer (un par ligne)", height=110,
-                          placeholder="Dupont\n12 rue des Lilas\nFR76 3000")
+    type_recherche = st.radio("Type de recherche", ["Texte à trouver", "Conditions (commence par, contient…)"],
+                              horizontal=True, key="type_recherche")
+    par_conditions = type_recherche.startswith("Conditions")
+    if not par_conditions:
+        saisie = st.text_area("Mots ou expressions à masquer (un par ligne)", height=110,
+                              placeholder="Dupont\n12 rue des Lilas\nFR76 3000")
+    else:
+        S.setdefault("nb_cond", 1)
+        st.caption("Chaque condition est testée sur chaque mot ou chaque ligne du document.")
+        for i in range(S.nb_cond):
+            cc1, cc2 = st.columns([1, 2])
+            cc1.selectbox(f"Condition {i + 1}", core.OPERATEURS, key=f"cond_op_{i}")
+            cc2.text_input("Texte", key=f"cond_val_{i}", label_visibility="collapsed" if i else "visible",
+                           placeholder="ex. FR76")
+        bc1, bc2, _ = st.columns([1, 1, 4])
+        if bc1.button("+ Condition"):
+            S.nb_cond += 1
+            st.rerun()
+        if bc2.button("− Condition", disabled=S.nb_cond <= 1):
+            S.nb_cond -= 1
+            st.rerun()
+        r1, r2, r3 = st.columns(3)
+        combinaison = r1.radio("Combiner les conditions", ["OU", "ET"], horizontal=True,
+                               help="OU : au moins une condition vraie. ET : toutes vraies.")
+        portee = r2.radio("Tester chaque", ["Lignes", "Mots"], horizontal=True)
+        ignorer_casse = r3.checkbox("Ignorer majuscules/minuscules", value=True)
     avec_ocr = st.checkbox("Lire aussi les pages scannées avec l'OCR (plus lent)", value=False)
     if st.button("Chercher", type="primary"):
-        expressions = [l.strip() for l in saisie.splitlines() if l.strip()]
-        if not expressions:
-            st.warning("Écris au moins un mot.")
+        if par_conditions:
+            regles = {"conditions": [(S.get(f"cond_op_{i}", core.OPERATEURS[0]), S.get(f"cond_val_{i}", ""))
+                                     for i in range(S.nb_cond)],
+                      "combinaison": combinaison, "portee": portee, "ignorer_casse": ignorer_casse}
+            expressions = None if any(v.strip() for _, v in regles["conditions"]) else []
         else:
-            S.expressions = expressions
+            regles = None
+            expressions = [l.strip() for l in saisie.splitlines() if l.strip()]
+        if expressions == []:
+            st.warning("Écris au moins un mot ou une condition.")
+        else:
+            S.expressions = expressions or []
+            S.regles = regles
             if avec_ocr:
                 for n in range(nb_pages):
                     if core.type_page(doc, n) == "image" and n not in S.mots_ocr:
                         lire_ocr(doc, n)
-            S.propositions = core.zones_par_expressions(doc, expressions, S.mots_ocr)
+            S.propositions = (core.zones_par_conditions(doc, regles, S.mots_ocr) if regles
+                              else core.zones_par_expressions(doc, expressions, S.mots_ocr))
             if not S.propositions:
                 S.message = "Aucune occurrence trouvée."
     if S.propositions:
@@ -303,7 +336,7 @@ with onglet_mots:
                    for p in S.propositions]
         coches = tableau_cochable("props", tableau, "Masquer", True,
                                   tuple((p["page"], p["rect"]) for p in S.propositions))
-        with st.expander("Aperçu du document (occurrences trouvées en orange, zones déjà choisies en rouge)"):
+        with st.expander("Aperçu du document (occurrences trouvées en orange, zones déjà choisies en rouge)", expanded=True):
             pages_trouvees = sorted({p["page"] for p in S.propositions})
             ap1, ap2 = st.columns([1, 3])
             page_ap = ap1.selectbox("Page", pages_trouvees, format_func=lambda n: f"Page {n + 1}", key="page_apercu")
@@ -436,7 +469,7 @@ if st.button("Caviarder", type="primary", disabled=not S.zones):
         par_page.setdefault(z["page"], []).append(z["rect"])
     with st.spinner("Caviardage et vérification…"):
         core.appliquer_caviardage(S.chemin, sortie, par_page)
-        verif = core.verifier_zones_detail(S.chemin, sortie, S.zones, S.expressions)
+        verif = core.verifier_zones_detail(S.chemin, sortie, S.zones, S.expressions, S.get("regles"))
     with open(sortie, "rb") as f:
         S.resultat = {"octets": f.read(), "verif": verif, "chemin": sortie}
 

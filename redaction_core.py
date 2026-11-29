@@ -369,7 +369,7 @@ def apercu_zone(chemin_pdf, num_page, rect, zoom=3.0, marge=25):
         doc.close()
 
 
-def verifier_zones_detail(chemin_entree, chemin_sortie, zones, expressions=()):
+def verifier_zones_detail(chemin_entree, chemin_sortie, zones, expressions=(), regles=None):
     """
     Verification precise, zone par zone, puis par expression.
     Renvoie {"zones": [ {zone, avant, apres, statut} ... ], "expressions": [ {expr, page, rect} ... ]}
@@ -402,6 +402,9 @@ def verifier_zones_detail(chemin_entree, chemin_sortie, zones, expressions=()):
                 for r in apres_doc[num_page].search_for(e, flags=pymupdf.TEXT_DEHYPHENATE):
                     restes.append({"expr": e, "page": num_page, "rect": tuple(r),
                                    "contexte": contexte_zone(apres_doc, num_page, r)})
+        if regles:
+            for z in zones_par_conditions(apres_doc, regles):
+                restes.append({"expr": z["expr"], "page": z["page"], "rect": z["rect"], "contexte": z["libelle"]})
         return {"zones": lignes, "expressions": restes}
     finally:
         avant_doc.close()
@@ -476,3 +479,78 @@ def occurrences_du_mot(mots_par_page, mot):
         return []
     return [(n, tuple(w[:4])) for n, mots in mots_par_page.items() for w in mots
             if normaliser_mot(w[4]) == cible]
+
+
+# ---------------------------------------------------------------------------
+# Conditions : commence par, se termine par, contient, ne contient pas...
+# regles = {"conditions": [(operateur, valeur), ...], "combinaison": "OU" | "ET",
+#           "portee": "Mots" | "Lignes", "ignorer_casse": bool}
+# ---------------------------------------------------------------------------
+
+OPERATEURS = ["contient", "ne contient pas", "commence par", "ne commence pas par",
+              "se termine par", "ne se termine pas par", "est exactement"]
+
+
+def _preparer(texte, portee, ignorer_casse):
+    if portee == "Mots":
+        t = texte.strip(".,;:!?()[]{}«»\"'’ \u00a0")
+    else:
+        t = " ".join(texte.split())
+    return t.lower() if ignorer_casse else t
+
+
+def tester_condition(texte, operateur, valeur, portee="Lignes", ignorer_casse=True):
+    t = _preparer(texte, portee, ignorer_casse)
+    v = valeur.strip().lower() if ignorer_casse else valeur.strip()
+    if operateur == "contient":
+        return v in t
+    if operateur == "ne contient pas":
+        return v not in t
+    if operateur == "commence par":
+        return t.startswith(v)
+    if operateur == "ne commence pas par":
+        return not t.startswith(v)
+    if operateur == "se termine par":
+        return t.endswith(v)
+    if operateur == "ne se termine pas par":
+        return not t.endswith(v)
+    if operateur == "est exactement":
+        return t == v
+    raise ValueError(f"Operateur inconnu : {operateur}")
+
+
+def correspond(texte, regles):
+    conditions = [(o, v) for o, v in regles["conditions"] if v.strip()]
+    if not conditions:
+        return False
+    res = [tester_condition(texte, o, v, regles["portee"], regles["ignorer_casse"]) for o, v in conditions]
+    return all(res) if regles["combinaison"] == "ET" else any(res)
+
+
+def decrire_regles(regles):
+    sep = f" {regles['combinaison']} "
+    return sep.join(f"{o} « {v.strip()} »" for o, v in regles["conditions"] if v.strip())
+
+
+def elements_de_page(doc, num_page, portee, mots_ocr_par_page=None):
+    """Elements testables d'une page : mots ou lignes, [(rect, texte)]. OCR si la page a ete lue par OCR."""
+    if mots_ocr_par_page and num_page in mots_ocr_par_page:
+        mots = mots_ocr_par_page[num_page]
+    else:
+        mots = mots_de_la_page(doc, num_page)
+    elements = regrouper_en_lignes(mots) if portee == "Lignes" else mots
+    return [((e[0], e[1], e[2], e[3]), e[4]) for e in elements]
+
+
+def zones_par_conditions(doc, regles, mots_ocr_par_page=None, pages=None):
+    """Zones (source 'recherche') des elements qui satisfont les conditions."""
+    zones = []
+    desc = decrire_regles(regles)
+    for n in (pages if pages is not None else range(len(doc))):
+        trouves = [(r, t) for r, t in elements_de_page(doc, n, regles["portee"], mots_ocr_par_page)
+                   if correspond(t, regles)]
+        for r, t in trouves:
+            ctx = t if regles["portee"] == "Lignes" or len(trouves) > 300 else contexte_zone(doc, n, r)
+            zones.append({"page": n, "rect": tuple(r), "source": "recherche", "expr": desc,
+                          "libelle": t, "contexte": ctx})
+    return zones
