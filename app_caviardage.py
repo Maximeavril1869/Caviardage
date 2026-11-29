@@ -11,12 +11,13 @@ import tempfile
 import zipfile
 
 import pymupdf
+import pandas as pd
 import streamlit as st
 from streamlit_image_coordinates import streamlit_image_coordinates
 
 import redaction_core as core
 
-APP_VERSION = "3.4.0"
+APP_VERSION = "3.5.0"
 
 st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
 
@@ -51,13 +52,18 @@ def nouvelle_zone(page, rect, source, libelle, expr="", contexte=""):
 
 
 def tableau_cochable(nom, lignes, colonne, defaut, signature):
-    """Tableau avec colonne de cases, filtres d'affichage (texte, pages, origine) et cochage en bloc
-    des lignes affichées. Renvoie la liste des cases (bool), alignée sur 'lignes' (toutes, filtrées ou non)."""
-    cle_f, cle_s, cle_v = f"flags_{nom}", f"sig_{nom}", f"ver_{nom}"
+    """Tableau à sélection multiple native (cases à gauche, clic, Maj+clic, case d'en-tête pour tout
+    sélectionner), avec filtres d'affichage (texte, pages, origine) et boutons sur les lignes affichées.
+    Renvoie la liste des lignes sélectionnées (bool), alignée sur 'lignes' (toutes, filtrées ou non).
+    'colonne' et 'defaut' : défaut True = tout est sélectionné au départ."""
+    cle_sel, cle_sig, cle_ver, cle_der = f"sel_{nom}", f"sig_{nom}", f"ver_{nom}", f"der_{nom}"
+    cle_w = f"tab_{nom}"
     n = len(lignes)
-    if S.get(cle_s) != signature or len(S.get(cle_f, [])) != n:
-        S[cle_f], S[cle_s] = [defaut] * n, signature
-        S[cle_v] = S.get(cle_v, 0) + 1
+    if S.get(cle_sig) != signature:
+        S[cle_sel] = set(range(n)) if defaut else set()
+        S[cle_sig] = signature
+        S[cle_ver] = S.get(cle_ver, 0) + 1
+    sel = S[cle_sel]
 
     # --- filtres d'affichage ---
     f1, f2, f3 = st.columns([2, 2, 1.5])
@@ -74,35 +80,41 @@ def tableau_cochable(nom, lignes, colonne, defaut, signature):
            and (not choix_pages or l["Page"] in choix_pages)
            and (not choix_orig or l["Origine"] in choix_orig)]
     filtre_actif = len(idx) != n
-    st.caption(f"{len(idx)} ligne(s) affichée(s) sur {n}." + (" Les boutons ci-dessous ne touchent que les lignes affichées." if filtre_actif else ""))
-
     if not idx:
         st.info("Aucune ligne ne correspond aux filtres.")
-        return S[cle_f]
+        return [i in sel for i in range(n)]
 
-    # --- tableau ---
-    flags = S[cle_f]
-    donnees = [{colonne: flags[i], **lignes[i]} for i in idx]
-    edite = st.data_editor(donnees, hide_index=True, width="stretch", disabled=list(lignes[0]),
-                           key=f"ed_{nom}_{S[cle_v]}_{hash(tuple(idx))}")
+    # --- tableau : on (ré)impose la sélection seulement quand les lignes affichées ou une action ont changé ---
+    etat_aff = (S[cle_ver], tuple(idx))
+    if S.get(cle_der) != etat_aff:
+        S[cle_w] = {"selection": {"rows": [k for k, i in enumerate(idx) if i in sel], "columns": []}}
+        S[cle_der] = etat_aff
+    ev = st.dataframe(pd.DataFrame([lignes[i] for i in idx]), key=cle_w, hide_index=True, width="stretch",
+                      on_select="rerun", selection_mode="multi-row")
+    choisies = {idx[k] for k in ev.selection.rows if k < len(idx)}
     for k, i in enumerate(idx):
-        flags[i] = bool(edite[k][colonne])
-    S[cle_f] = flags
+        if i in choisies:
+            sel.add(i)
+        else:
+            sel.discard(i)
+    st.caption(f"{len(idx)} ligne(s) affichée(s) sur {n} · {len(sel)} sélectionnée(s) au total."
+               + (" Les boutons ci-dessous ne touchent que les lignes affichées." if filtre_actif else "")
+               + " Clic = sélectionner, Maj+clic = plage, case d'en-tête = tout.")
 
-    # --- cochage en bloc des lignes affichées ---
+    # --- actions en bloc sur les lignes affichées ---
     b1, b2, b3 = st.columns(3)
     action = None
-    if b1.button("Cocher les lignes affichées", key=f"b1_{nom}"):
-        action = [True if i in idx else f for i, f in enumerate(flags)]
-    if b2.button("Décocher les lignes affichées", key=f"b2_{nom}"):
-        action = [False if i in idx else f for i, f in enumerate(flags)]
+    if b1.button("Sélectionner les lignes affichées", key=f"b1_{nom}"):
+        action = sel | set(idx)
+    if b2.button("Désélectionner les lignes affichées", key=f"b2_{nom}"):
+        action = sel - set(idx)
     if b3.button("Inverser les lignes affichées", key=f"b3_{nom}"):
-        action = [(not f) if i in idx else f for i, f in enumerate(flags)]
+        action = (sel - set(idx)) | (set(idx) - sel)
     if action is not None:
-        S[cle_f] = action
-        S[cle_v] += 1
+        S[cle_sel] = action
+        S[cle_ver] += 1
         st.rerun()
-    return S[cle_f]
+    return [i in sel for i in range(n)]
 
 
 def ouvrir_pdf(fichier):
@@ -141,7 +153,7 @@ def selectionner_tout(doc, pages, granularite):
         elements = core.regrouper_en_lignes(mots) if granularite == "Lignes" else mots
         for m in elements:
             ajoutes += nouvelle_zone(n, (m[0] - 0.5, m[1] - 0.5, m[2] + 0.5, m[3] + 0.5), "tout", m[4])
-    msg = f"{ajoutes} zone(s) ajoutée(s). Décoche ce que tu veux garder : clique sur un mot rouge (outil Mot) ou retire-le dans la liste du 3."
+    msg = f"{ajoutes} zone(s) ajoutée(s). Pour garder un mot visible : clique dessus (outil Mot) ou retire-le dans la liste du 3."
     if ignorees:
         msg += f" Pages sans texte ignorées (scan, lance l'OCR) : {', '.join(map(str, ignorees))}."
     S.message = msg
@@ -286,12 +298,12 @@ with onglet_mots:
             if not S.propositions:
                 S.message = "Aucune occurrence trouvée."
     if S.propositions:
-        st.write(f"**{len(S.propositions)} occurrence(s) trouvée(s)** : décoche celles à garder visibles.")
+        st.write(f"**{len(S.propositions)} occurrence(s) trouvée(s)** : sélectionne celles à masquer (par défaut toutes) et désélectionne celles à garder visibles.")
         tableau = [{"Page": p["page"] + 1, "Recherché": p["expr"], "Contexte": p["contexte"]}
                    for p in S.propositions]
         coches = tableau_cochable("props", tableau, "Masquer", True,
                                   tuple((p["page"], p["rect"]) for p in S.propositions))
-        if st.button("Ajouter les occurrences cochées aux zones", type="primary"):
+        if st.button("Ajouter les occurrences sélectionnées aux zones", type="primary"):
             ajoutes = 0
             for p, coche in zip(S.propositions, coches):
                 if coche:
@@ -378,7 +390,7 @@ else:
     lignes = [{"Page": z["page"] + 1, "Origine": z["source"], "Texte": z["libelle"]} for z in S.zones]
     coches = tableau_cochable("zones", lignes, "Supprimer", False, tuple(z["id"] for z in S.zones))
     c1, c2 = st.columns(2)
-    if c1.button("Retirer les zones cochées"):
+    if c1.button("Retirer les zones sélectionnées"):
         S.zones = [z for z, c in zip(S.zones, coches) if not c]
         S.resultat = None
         st.rerun()

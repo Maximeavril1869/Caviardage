@@ -33,6 +33,11 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 - Filtres d'affichage dans les tableaux (texte, pages, origine) ; les boutons Cocher / Décocher / Inverser agissent sur les lignes affichées. Remplace les filtres de la 3.3.0 (plage de lignes retirée).
 - Colonne « Origine » = comment la zone a été créée : recherche, mot (clic), rectangle, tout (tout sélectionner).
 
+## 29/11/2026 — Streamlit 3.5.0
+- Tableaux à sélection multiple native (comme RangeTout : `st.dataframe` en `multi-row`) : clic, Maj+clic pour une plage, case d'en-tête pour tout. Remplace les cases à cocher du `data_editor` (3.3.0/3.4.0), où l'on ne pouvait cocher qu'une case à la fois.
+- Résultats de recherche : tout est sélectionné au départ ; zones : rien. Boutons Sélectionner / Désélectionner / Inverser sur les lignes affichées, filtres d'affichage conservés.
+- Testé dans un navigateur : clic = 1 ligne, Maj+clic = 4 lignes.
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.
