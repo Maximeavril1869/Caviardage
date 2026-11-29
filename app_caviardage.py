@@ -16,7 +16,7 @@ from streamlit_image_coordinates import streamlit_image_coordinates
 
 import redaction_core as core
 
-APP_VERSION = "3.2.0"
+APP_VERSION = "3.3.0"
 
 st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
 
@@ -48,6 +48,50 @@ def nouvelle_zone(page, rect, source, libelle, expr="", contexte=""):
     S.prochain_id += 1
     S.resultat = None
     return True
+
+
+def tableau_cochable(nom, lignes, colonne, defaut, signature):
+    """Tableau avec une colonne de cases + commandes pour cocher/décocher plusieurs lignes d'un coup.
+    Renvoie la liste des cases (bool), alignée sur 'lignes'."""
+    cle_f, cle_s, cle_v = f"flags_{nom}", f"sig_{nom}", f"ver_{nom}"
+    if S.get(cle_s) != signature or len(S.get(cle_f, [])) != len(lignes):
+        S[cle_f], S[cle_s] = [defaut] * len(lignes), signature
+        S[cle_v] = S.get(cle_v, 0) + 1
+    donnees = [{colonne: f, **l} for f, l in zip(S[cle_f], lignes)]
+    edite = st.data_editor(donnees, hide_index=True, width="stretch",
+                           disabled=[k for k in lignes[0]], key=f"ed_{nom}_{S[cle_v]}")
+    flags = [bool(r[colonne]) for r in edite]
+    S[cle_f] = flags
+
+    with st.expander("Cocher / décocher plusieurs lignes à la fois", expanded=len(lignes) > 12):
+        n = len(lignes)
+        c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
+        texte = c1.text_input("Le texte contient", key=f"txt_{nom}_{n}")
+        pages = sorted({l["Page"] for l in lignes})
+        page = c2.selectbox("Page", ["Toutes"] + pages, key=f"pg_{nom}_{n}")
+        de = c3.number_input("De la ligne", 1, n, 1, key=f"de_{nom}_{n}")
+        a = c4.number_input("à la ligne", 1, n, n, key=f"a_{nom}_{n}")
+        masque = [(not texte or texte.lower() in " ".join(str(v) for v in l.values()).lower())
+                  and (page == "Toutes" or l["Page"] == page) and de <= i + 1 <= a
+                  for i, l in enumerate(lignes)]
+        st.caption(f"{sum(masque)} ligne(s) concernée(s) par le filtre ci-dessus (sans filtre : toutes).")
+        b1, b2, b3, b4, b5 = st.columns(5)
+        action = None
+        if b1.button("Cocher le filtre", key=f"b1_{nom}"):
+            action = [True if m else f for f, m in zip(flags, masque)]
+        if b2.button("Décocher le filtre", key=f"b2_{nom}"):
+            action = [False if m else f for f, m in zip(flags, masque)]
+        if b3.button("Tout cocher", key=f"b3_{nom}"):
+            action = [True] * n
+        if b4.button("Tout décocher", key=f"b4_{nom}"):
+            action = [False] * n
+        if b5.button("Inverser", key=f"b5_{nom}"):
+            action = [not f for f in flags]
+        if action is not None:
+            S[cle_f] = action
+            S[cle_v] += 1
+            st.rerun()
+    return S[cle_f]
 
 
 def ouvrir_pdf(fichier):
@@ -232,14 +276,14 @@ with onglet_mots:
                 S.message = "Aucune occurrence trouvée."
     if S.propositions:
         st.write(f"**{len(S.propositions)} occurrence(s) trouvée(s)** : décoche celles à garder visibles.")
-        tableau = [{"Masquer": True, "Page": p["page"] + 1, "Recherché": p["expr"],
-                    "Contexte": p["contexte"]} for p in S.propositions]
-        edite = st.data_editor(tableau, hide_index=True, width="stretch",
-                               disabled=["Page", "Recherché", "Contexte"], key="tab_props")
-        if st.button("Ajouter les occurrences cochées aux zones"):
+        tableau = [{"Page": p["page"] + 1, "Recherché": p["expr"], "Contexte": p["contexte"]}
+                   for p in S.propositions]
+        coches = tableau_cochable("props", tableau, "Masquer", True,
+                                  tuple((p["page"], p["rect"]) for p in S.propositions))
+        if st.button("Ajouter les occurrences cochées aux zones", type="primary"):
             ajoutes = 0
-            for p, ligne in zip(S.propositions, edite):
-                if ligne["Masquer"]:
+            for p, coche in zip(S.propositions, coches):
+                if coche:
                     ajoutes += nouvelle_zone(p["page"], p["rect"], "recherche", p["libelle"],
                                              p["expr"], p["contexte"])
             S.propositions = []
@@ -320,13 +364,11 @@ st.subheader(f"3. Zones à caviarder ({len(S.zones)})")
 if not S.zones:
     st.caption("Aucune zone pour l'instant.")
 else:
-    lignes = [{"Supprimer": False, "Page": z["page"] + 1, "Origine": z["source"],
-               "Texte": z["libelle"]} for z in S.zones]
-    edite = st.data_editor(lignes, hide_index=True, width="stretch",
-                           disabled=["Page", "Origine", "Texte"], key=f"tab_zones_{len(S.zones)}")
+    lignes = [{"Page": z["page"] + 1, "Origine": z["source"], "Texte": z["libelle"]} for z in S.zones]
+    coches = tableau_cochable("zones", lignes, "Supprimer", False, tuple(z["id"] for z in S.zones))
     c1, c2 = st.columns(2)
     if c1.button("Retirer les zones cochées"):
-        S.zones = [z for z, l in zip(S.zones, edite) if not l["Supprimer"]]
+        S.zones = [z for z, c in zip(S.zones, coches) if not c]
         S.resultat = None
         st.rerun()
     if c2.button("Tout effacer"):
