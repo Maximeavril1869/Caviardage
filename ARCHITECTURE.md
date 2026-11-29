@@ -2,8 +2,11 @@
 
 ```
 Caviardage/
-├── redaction_core.py      PC : caviardage PyMuPDF, OCR Tesseract, vérification
-├── redaction_gui.py       PC : interface Tkinter
+├── app_caviardage.py      PC : application Streamlit (v3.0.0)
+├── lancer_caviardage.bat  PC : lanceur Windows
+├── requirements.txt, .streamlit/config.toml
+├── redaction_core.py      PC : caviardage PyMuPDF, OCR Tesseract, vérification (+ fonctions Streamlit)
+├── redaction_gui.py       PC : ancienne interface Tkinter
 ├── caviardage_lot.py      PC : mode lot en ligne de commande
 ├── verifier_installation.py
 └── ipad/                  PWA (dossier à servir tel quel)

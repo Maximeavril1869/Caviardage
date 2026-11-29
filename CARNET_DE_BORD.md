@@ -10,6 +10,13 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 - Nettoyage : `__pycache__` et PDF de test retirés du dépôt, `.gitignore` ajouté, README rédigé.
 - Tests (Chromium, faux PDF) : texte supprimé, scan noirci après OCR, lot OK. **Pas encore testé sur un vrai iPad.**
 
+## 29/11/2026 — Version PC Streamlit 3.0.0
+- Demande : Tkinter peu ergonomique ; difficulté à trouver les mots ; vérification imprécise quand moins de textes cachés que de caviardages.
+- `app_caviardage.py` : recherche de mots (cases à cocher par occurrence, contexte), clic sur un mot, rectangle en deux clics, OCR de page optionnel, caviardage, téléchargement.
+- Vérification détaillée : par zone (confirmé / texte encore présent / à regarder à l'œil, avec page, texte et aperçu) et contre-vérification par expression (toute occurrence non couverte est listée avec page et contexte).
+- Ajouts dans `redaction_core.py` ; `requirements.txt`, `.streamlit/config.toml` (thème sombre, serveur local seulement, pas de télémétrie), `lancer_caviardage.bat`.
+- Testé (Streamlit 1.67, Python 3.13, faux PDF, navigateur). **Pas encore testé sur le PC du boulot (Python 3.14).**
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.

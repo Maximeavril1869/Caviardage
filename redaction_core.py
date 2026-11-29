@@ -244,3 +244,161 @@ def caviarder_fichier_par_mots(chemin_entree, chemin_sortie, expressions):
         "pages_concernees": len(zones_par_page),
         "restants": restants,
     }
+
+
+# ---------------------------------------------------------------------------
+# Fonctions pour l'application Streamlit (app_caviardage.py)
+# Une "zone" est un dict : {"page": int (0-based), "rect": (x0,y0,x1,y1),
+# "source": "recherche" | "mot" | "rectangle", "libelle": texte, "expr": str}
+# ---------------------------------------------------------------------------
+
+def _mots_dans(mots, rect, marge=0.5):
+    """Mots (x0,y0,x1,y1,texte) qui chevauchent rect (rect reduit de 'marge' pour ignorer les simples frottements)."""
+    r = pymupdf.Rect(rect)
+    r = pymupdf.Rect(r.x0 + marge, r.y0 + marge, r.x1 - marge, r.y1 - marge)
+    return [m for m in mots if pymupdf.Rect(m[:4]).intersects(r)]
+
+
+def texte_zone(doc, num_page, rect):
+    """Texte natif present dans une zone (vide pour une zone d'image)."""
+    mots = mots_de_la_page(doc, num_page)
+    return " ".join(m[4] for m in _mots_dans(mots, rect))
+
+
+def contexte_zone(doc, num_page, rect, nb_mots=4):
+    """Quelques mots autour de la zone, pour reconnaitre l'occurrence dans une liste."""
+    mots = mots_de_la_page(doc, num_page)
+    r = pymupdf.Rect(rect)
+    meme_ligne = [m for m in mots if abs((m[1] + m[3]) / 2 - (r.y0 + r.y1) / 2) < (r.y1 - r.y0)]
+    meme_ligne.sort(key=lambda m: m[0])
+    centre = [i for i, m in enumerate(meme_ligne) if pymupdf.Rect(m[:4]).intersects(r)]
+    if not centre:
+        return ""
+    a, b = max(0, centre[0] - nb_mots), min(len(meme_ligne), centre[-1] + nb_mots + 1)
+    return " ".join(m[4] for m in meme_ligne[a:b])
+
+
+def zones_par_expressions(doc, expressions, mots_ocr_par_page=None):
+    """Cherche chaque expression sur chaque page. Renvoie une liste de zones (source 'recherche').
+    mots_ocr_par_page : {num_page: [(x0,y0,x1,y1,mot), ...]} pour les pages scannees deja lues par OCR."""
+    zones = []
+    for num_page in range(len(doc)):
+        page = doc[num_page]
+        for expr in expressions:
+            e = expr.strip()
+            if not e:
+                continue
+            if mots_ocr_par_page and num_page in mots_ocr_par_page:
+                rects = _recherche_dans_mots(mots_ocr_par_page[num_page], e)
+            else:
+                rects = page.search_for(e, flags=pymupdf.TEXT_DEHYPHENATE)
+            for r in rects:
+                zones.append({
+                    "page": num_page, "rect": tuple(r), "source": "recherche", "expr": e,
+                    "libelle": texte_zone(doc, num_page, r) or e,
+                    "contexte": contexte_zone(doc, num_page, r),
+                })
+    return zones
+
+
+def _recherche_dans_mots(mots, expr):
+    """Recherche d'une expression (plusieurs mots possibles) dans une liste de mots OCR."""
+    def norm(s):
+        return "".join(c for c in s.lower() if c.isalnum())
+    jetons = [norm(j) for j in expr.split() if norm(j)]
+    res = []
+    if not jetons:
+        return res
+    for i in range(len(mots) - len(jetons) + 1):
+        if all((jetons[j] in norm(mots[i + j][4])) if len(jetons) == 1 else (norm(mots[i + j][4]) == jetons[j])
+               for j in range(len(jetons))):
+            r = pymupdf.Rect(mots[i][:4])
+            for j in range(1, len(jetons)):
+                r |= pymupdf.Rect(mots[i + j][:4])
+            res.append(r)
+    return res
+
+
+def mot_au_point(mots, x, y, tolerance=3.0):
+    """Mot le plus proche du point (x,y) en points PDF, ou None si plus loin que 'tolerance'."""
+    meilleur, dist = None, 1e9
+    for m in mots:
+        dx = max(m[0] - x, 0, x - m[2])
+        dy = max(m[1] - y, 0, y - m[3])
+        d = (dx * dx + dy * dy) ** 0.5
+        if d < dist:
+            meilleur, dist = m, d
+    return meilleur if dist <= tolerance else None
+
+
+def image_page(doc, num_page, zoom=1.5, zones=None, mots=None, zone_en_cours=None):
+    """Image PIL de la page, avec les zones en rouge et, si fourni, les cadres des mots (bleu)."""
+    from PIL import Image, ImageDraw
+    page = doc[num_page]
+    pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom))
+    img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples).convert("RGBA")
+    calque = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(calque)
+    for m in mots or []:
+        d.rectangle([m[0] * zoom, m[1] * zoom, m[2] * zoom, m[3] * zoom], outline=(91, 157, 255, 150))
+    for z in zones or []:
+        if z["page"] == num_page:
+            x0, y0, x1, y1 = [v * zoom for v in z["rect"]]
+            d.rectangle([x0, y0, x1, y1], fill=(239, 83, 80, 110), outline=(239, 83, 80, 255), width=2)
+    if zone_en_cours:
+        x, y = zone_en_cours
+        d.ellipse([x * zoom - 5, y * zoom - 5, x * zoom + 5, y * zoom + 5], fill=(255, 200, 0, 255))
+    return Image.alpha_composite(img, calque).convert("RGB")
+
+
+def apercu_zone(chemin_pdf, num_page, rect, zoom=3.0, marge=25):
+    """Image PIL d'un extrait de page autour de rect (pour verifier a l'oeil apres caviardage)."""
+    from PIL import Image
+    doc = pymupdf.open(chemin_pdf)
+    try:
+        page = doc[num_page]
+        r = pymupdf.Rect(rect)
+        clip = pymupdf.Rect(r.x0 - marge, r.y0 - marge / 2, r.x1 + marge, r.y1 + marge / 2) & page.rect
+        pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), clip=clip)
+        return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    finally:
+        doc.close()
+
+
+def verifier_zones_detail(chemin_entree, chemin_sortie, zones, expressions=()):
+    """
+    Verification precise, zone par zone, puis par expression.
+    Renvoie {"zones": [ {zone, avant, apres, statut} ... ], "expressions": [ {expr, page, rect} ... ]}
+    statut : "ok"       texte natif present avant, plus rien apres
+             "residuel" du texte est encore extractible dans la zone (a regarder)
+             "image"    aucun texte natif dans la zone (scan, image ou zone vide) : verification visuelle
+    "expressions" liste les occurrences encore trouvables dans le PDF produit
+    (contre-verification : une occurrence oubliee par les zones apparait ici).
+    """
+    avant_doc = pymupdf.open(chemin_entree)
+    apres_doc = pymupdf.open(chemin_sortie)
+    try:
+        lignes = []
+        for z in zones:
+            avant = texte_zone(avant_doc, z["page"], z["rect"])
+            apres = texte_zone(apres_doc, z["page"], z["rect"])
+            if apres.strip():
+                statut = "residuel"
+            elif avant.strip():
+                statut = "ok"
+            else:
+                statut = "image"
+            lignes.append({"zone": z, "avant": avant, "apres": apres, "statut": statut})
+        restes = []
+        for expr in expressions:
+            e = expr.strip()
+            if not e:
+                continue
+            for num_page in range(len(apres_doc)):
+                for r in apres_doc[num_page].search_for(e, flags=pymupdf.TEXT_DEHYPHENATE):
+                    restes.append({"expr": e, "page": num_page, "rect": tuple(r),
+                                   "contexte": contexte_zone(apres_doc, num_page, r)})
+        return {"zones": lignes, "expressions": restes}
+    finally:
+        avant_doc.close()
+        apres_doc.close()

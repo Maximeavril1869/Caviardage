@@ -1,0 +1,280 @@
+"""
+Caviardage PDF - application Streamlit (version PC).
+
+Tout reste en local : le serveur n'ecoute que sur cette machine et rien n'est
+envoye sur Internet. Lancement : double-clic sur lancer_caviardage.bat, ou
+    python -m streamlit run app_caviardage.py
+"""
+import os
+import tempfile
+
+import pymupdf
+import streamlit as st
+from streamlit_image_coordinates import streamlit_image_coordinates
+
+import redaction_core as core
+
+APP_VERSION = "3.0.0"
+
+st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
+
+
+# ---------------------------------------------------------------------------
+# Etat de la session
+# ---------------------------------------------------------------------------
+def init_etat():
+    defauts = {
+        "chemin": None, "nom": None, "zones": [], "propositions": [], "mots_ocr": {},
+        "coin": None, "dernier_clic": None, "resultat": None, "prochain_id": 1,
+        "expressions": [], "message": None,
+    }
+    for k, v in defauts.items():
+        st.session_state.setdefault(k, v)
+
+
+init_etat()
+S = st.session_state
+
+
+def nouvelle_zone(page, rect, source, libelle, expr="", contexte=""):
+    r = tuple(round(v, 2) for v in rect)
+    for z in S.zones:
+        if z["page"] == page and all(abs(a - b) < 1 for a, b in zip(z["rect"], r)):
+            return False  # deja presente
+    S.zones.append({"id": S.prochain_id, "page": page, "rect": r, "source": source,
+                    "libelle": libelle, "expr": expr, "contexte": contexte})
+    S.prochain_id += 1
+    S.resultat = None
+    return True
+
+
+def ouvrir_pdf(fichier):
+    dossier = tempfile.mkdtemp(prefix="caviardage_")
+    chemin = os.path.join(dossier, "entree.pdf")
+    with open(chemin, "wb") as f:
+        f.write(fichier.getvalue())
+    try:
+        d = pymupdf.open(chemin)
+        if d.needs_pass:
+            st.error("Ce PDF est protégé par un mot de passe.")
+            return
+        d.close()
+    except Exception as e:
+        st.error(f"Impossible d'ouvrir ce PDF : {e}")
+        return
+    S.update(chemin=chemin, nom=fichier.name, zones=[], propositions=[], mots_ocr={}, coin=None,
+             dernier_clic=None, resultat=None, expressions=[], message=None)
+
+
+def mots_page(doc, num_page):
+    """Mots utilisables pour le clic : OCR si la page a ete lue par OCR, sinon texte natif."""
+    if num_page in S.mots_ocr:
+        return S.mots_ocr[num_page], "ocr"
+    return core.mots_de_la_page(doc, num_page), "natif"
+
+
+def lire_ocr(doc, num_page):
+    if not core.ocr_disponible():
+        st.warning("L'OCR n'est pas disponible sur ce poste.")
+        with st.expander("Diagnostic OCR"):
+            st.code(core.diagnostiquer_ocr())
+        return False
+    with st.spinner(f"OCR de la page {num_page + 1}…"):
+        S.mots_ocr[num_page] = core.mots_ocr_de_la_page(doc, num_page)
+    return True
+
+
+# ---------------------------------------------------------------------------
+# En-tete et ouverture
+# ---------------------------------------------------------------------------
+st.title("Caviardage PDF")
+st.caption(f"100 % local · version {APP_VERSION}")
+
+fichier = st.file_uploader("1. Ouvre un PDF", type=["pdf"])
+if fichier is not None and (S.nom != fichier.name or S.chemin is None):
+    ouvrir_pdf(fichier)
+
+if not S.chemin:
+    st.info("Choisis un PDF pour commencer.")
+    st.stop()
+
+doc = pymupdf.open(S.chemin)
+nb_pages = len(doc)
+st.write(f"**{S.nom}** · {nb_pages} page{'s' if nb_pages > 1 else ''}")
+
+# ---------------------------------------------------------------------------
+# 2. Reperer ce qu'il faut masquer
+# ---------------------------------------------------------------------------
+st.subheader("2. Repère ce qu'il faut masquer")
+onglet_mots, onglet_clic = st.tabs(["Chercher des mots", "Cliquer sur la page"])
+
+with onglet_mots:
+    saisie = st.text_area("Mots ou expressions à masquer (un par ligne)", height=110,
+                          placeholder="Dupont\n12 rue des Lilas\nFR76 3000")
+    avec_ocr = st.checkbox("Lire aussi les pages scannées avec l'OCR (plus lent)", value=False)
+    if st.button("Chercher", type="primary"):
+        expressions = [l.strip() for l in saisie.splitlines() if l.strip()]
+        if not expressions:
+            st.warning("Écris au moins un mot.")
+        else:
+            S.expressions = expressions
+            if avec_ocr:
+                for n in range(nb_pages):
+                    if core.type_page(doc, n) == "image" and n not in S.mots_ocr:
+                        lire_ocr(doc, n)
+            S.propositions = core.zones_par_expressions(doc, expressions, S.mots_ocr)
+            if not S.propositions:
+                S.message = "Aucune occurrence trouvée."
+    if S.propositions:
+        st.write(f"**{len(S.propositions)} occurrence(s) trouvée(s)** : décoche celles à garder visibles.")
+        tableau = [{"Masquer": True, "Page": p["page"] + 1, "Recherché": p["expr"],
+                    "Contexte": p["contexte"]} for p in S.propositions]
+        edite = st.data_editor(tableau, hide_index=True, width="stretch",
+                               disabled=["Page", "Recherché", "Contexte"], key="tab_props")
+        if st.button("Ajouter les occurrences cochées aux zones"):
+            ajoutes = 0
+            for p, ligne in zip(S.propositions, edite):
+                if ligne["Masquer"]:
+                    ajoutes += nouvelle_zone(p["page"], p["rect"], "recherche", p["libelle"],
+                                             p["expr"], p["contexte"])
+            S.propositions = []
+            st.rerun()
+
+with onglet_clic:
+    c1, c2, c3 = st.columns([1, 1, 2])
+    page_clic = c1.number_input("Page", 1, nb_pages, 1) - 1
+    zoom = c2.slider("Zoom", 1.0, 3.0, 1.6, 0.1)
+    mode = c3.radio("Outil", ["Mot (un clic)", "Rectangle (deux clics : coin haut-gauche puis bas-droite)"],
+                    horizontal=True)
+    mots, source_mots = mots_page(doc, page_clic)
+    if not mots:
+        st.warning("Cette page n'a pas de texte sélectionnable (scan). Lance l'OCR pour pouvoir cliquer sur les mots, "
+                   "ou utilise le rectangle.")
+    if core.type_page(doc, page_clic) == "image" and page_clic not in S.mots_ocr:
+        if st.button("Lire cette page avec l'OCR"):
+            if lire_ocr(doc, page_clic):
+                st.rerun()
+    st.caption("Cadres bleus = mots reconnus (OCR). Rouge = zones déjà choisies. "
+               "Point jaune = premier coin du rectangle." if source_mots == "ocr" else
+               "Rouge = zones déjà choisies. Point jaune = premier coin du rectangle.")
+    img = core.image_page(doc, page_clic, zoom, S.zones,
+                          mots if source_mots == "ocr" else None,
+                          S.coin[1] if S.coin and S.coin[0] == page_clic else None)
+    clic = streamlit_image_coordinates(img, key=f"clic_{page_clic}_{zoom}_{len(S.zones)}_{S.coin}")
+    if clic and clic.get("x") is not None:
+        marque = (page_clic, clic["x"], clic["y"], clic.get("unix_time"))
+        if marque != S.dernier_clic:
+            S.dernier_clic = marque
+            echelle = img.width / clic["width"] / zoom
+            x, y = clic["x"] * echelle, clic["y"] * echelle
+            if mode.startswith("Mot"):
+                m = core.mot_au_point(mots, x, y, tolerance=4)
+                if m:
+                    nouvelle_zone(page_clic, (m[0] - 0.5, m[1] - 0.5, m[2] + 0.5, m[3] + 0.5), "mot", m[4])
+                else:
+                    S.message = "Aucun mot à cet endroit."
+            else:
+                if S.coin and S.coin[0] == page_clic:
+                    (_, (x0, y0)) = S.coin
+                    rect = (min(x0, x), min(y0, y), max(x0, x), max(y0, y))
+                    S.coin = None
+                    if rect[2] - rect[0] > 2 and rect[3] - rect[1] > 2:
+                        nouvelle_zone(page_clic, rect, "rectangle",
+                                      core.texte_zone(doc, page_clic, rect) or "(zone dessinée)")
+                else:
+                    S.coin = (page_clic, (x, y))
+            st.rerun()
+
+if S.message:
+    st.info(S.message)
+    S.message = None
+
+# ---------------------------------------------------------------------------
+# 3. Zones choisies
+# ---------------------------------------------------------------------------
+st.subheader(f"3. Zones à caviarder ({len(S.zones)})")
+if not S.zones:
+    st.caption("Aucune zone pour l'instant.")
+else:
+    lignes = [{"Supprimer": False, "Page": z["page"] + 1, "Origine": z["source"],
+               "Texte": z["libelle"]} for z in S.zones]
+    edite = st.data_editor(lignes, hide_index=True, width="stretch",
+                           disabled=["Page", "Origine", "Texte"], key=f"tab_zones_{len(S.zones)}")
+    c1, c2 = st.columns(2)
+    if c1.button("Retirer les zones cochées"):
+        S.zones = [z for z, l in zip(S.zones, edite) if not l["Supprimer"]]
+        S.resultat = None
+        st.rerun()
+    if c2.button("Tout effacer"):
+        S.zones, S.resultat = [], None
+        st.rerun()
+
+# ---------------------------------------------------------------------------
+# 4. Appliquer et verifier
+# ---------------------------------------------------------------------------
+st.subheader("4. Caviarder et vérifier")
+if st.button("Caviarder", type="primary", disabled=not S.zones):
+    sortie = os.path.join(os.path.dirname(S.chemin), "sortie.pdf")
+    par_page = {}
+    for z in S.zones:
+        par_page.setdefault(z["page"], []).append(z["rect"])
+    with st.spinner("Caviardage et vérification…"):
+        core.appliquer_caviardage(S.chemin, sortie, par_page)
+        verif = core.verifier_zones_detail(S.chemin, sortie, S.zones, S.expressions)
+    with open(sortie, "rb") as f:
+        S.resultat = {"octets": f.read(), "verif": verif, "chemin": sortie}
+
+res = S.resultat
+if res:
+    lignes = res["verif"]["zones"]
+    restes = res["verif"]["expressions"]
+    n_ok = sum(l["statut"] == "ok" for l in lignes)
+    n_res = sum(l["statut"] == "residuel" for l in lignes)
+    n_img = sum(l["statut"] == "image" for l in lignes)
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Zones", len(lignes))
+    m2.metric("Texte supprimé (confirmé)", n_ok)
+    m3.metric("Texte encore présent", n_res)
+    m4.metric("À regarder à l'œil", n_img)
+
+    if n_res == 0 and not restes:
+        st.success("Aucun texte extractible sous les zones et plus aucune occurrence des mots cherchés. "
+                   + (f"{n_img} zone(s) sans texte natif : regarde-les ci-dessous." if n_img else ""))
+    else:
+        st.error("Tout n'est pas confirmé caché : voir le détail ci-dessous.")
+
+    nom_sortie = os.path.splitext(S.nom)[0] + "_caviarde.pdf"
+    st.download_button("Télécharger le PDF caviardé", res["octets"], file_name=nom_sortie,
+                       mime="application/pdf", type="primary")
+
+    def montrer(titre, items, afficher):
+        if not items:
+            return
+        with st.expander(f"{titre} ({len(items)})", expanded=True):
+            for it in items:
+                col_txt, col_img = st.columns([2, 3])
+                afficher(col_txt, it)
+                page, rect = it["page"], it["rect"]
+                col_img.image(core.apercu_zone(res["chemin"], page, rect),
+                              caption=f"Page {page + 1}, après caviardage")
+
+    for l in lignes:
+        l["page"], l["rect"] = l["zone"]["page"], l["zone"]["rect"]
+
+    def aff_residuel(col, l):
+        col.markdown(f"**Page {l['page'] + 1}** · texte encore extractible :")
+        col.code(l["apres"])
+        col.caption(f"Avant : {l['avant']}")
+
+    def aff_reste(col, e):
+        col.markdown(f"**Page {e['page'] + 1}** · « {e['expr']} » est encore trouvable dans le PDF produit :")
+        col.code(e["contexte"])
+        col.caption("Cette occurrence n'avait pas de zone : ajoute-la ou vérifie-la.")
+
+    def aff_image(col, l):
+        col.markdown(f"**Page {l['page'] + 1}** · zone sans texte natif")
+        col.caption(f"Origine : {l['zone']['source']} · {l['zone']['libelle']}")
+
+    montrer("Texte encore présent dans une zone", [l for l in lignes if l["statut"] == "residuel"], aff_residuel)
+    montrer("Occurrences non couvertes par une zone", restes, aff_reste)
+    montrer("Zones à vérifier à l'œil (scan ou image)", [l for l in lignes if l["statut"] == "image"], aff_image)
