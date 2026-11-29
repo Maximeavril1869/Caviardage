@@ -38,6 +38,11 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 - Résultats de recherche : tout est sélectionné au départ ; zones : rien. Boutons Sélectionner / Désélectionner / Inverser sur les lignes affichées, filtres d'affichage conservés.
 - Testé dans un navigateur : clic = 1 ligne, Maj+clic = 4 lignes.
 
+## 29/11/2026 — Streamlit 3.6.0 (branche `meme-mot`)
+- Outil Mot : un clic sélectionne le même mot partout dans le document (mot entier, casse et ponctuation ignorées) ; un clic sur un mot déjà sélectionné le désélectionne partout. Case « même mot partout » (activée par défaut) pour revenir au clic unitaire.
+- Onglet « Chercher des mots » : aperçu du document avec les occurrences trouvées en orange et les zones déjà choisies en rouge (plus de recherche à l'aveugle).
+- Testé dans un navigateur : « Dupont » → 2 occurrences sur 2 pages, 2e clic → 0.
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.

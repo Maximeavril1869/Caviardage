@@ -17,7 +17,7 @@ from streamlit_image_coordinates import streamlit_image_coordinates
 
 import redaction_core as core
 
-APP_VERSION = "3.5.0"
+APP_VERSION = "3.6.0"
 
 st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
 
@@ -303,6 +303,12 @@ with onglet_mots:
                    for p in S.propositions]
         coches = tableau_cochable("props", tableau, "Masquer", True,
                                   tuple((p["page"], p["rect"]) for p in S.propositions))
+        with st.expander("Aperçu du document (occurrences trouvées en orange, zones déjà choisies en rouge)"):
+            pages_trouvees = sorted({p["page"] for p in S.propositions})
+            ap1, ap2 = st.columns([1, 3])
+            page_ap = ap1.selectbox("Page", pages_trouvees, format_func=lambda n: f"Page {n + 1}", key="page_apercu")
+            zoom_ap = ap2.slider("Zoom de l'aperçu", 0.8, 2.5, 1.3, 0.1, key="zoom_apercu")
+            st.image(core.image_page(doc, page_ap, zoom_ap, S.zones, propositions=S.propositions))
         if st.button("Ajouter les occurrences sélectionnées aux zones", type="primary"):
             ajoutes = 0
             for p, coche in zip(S.propositions, coches):
@@ -318,6 +324,10 @@ with onglet_clic:
     zoom = c2.slider("Zoom", 1.0, 3.0, 1.6, 0.1)
     mode = c3.radio("Outil", ["Mot (un clic)", "Rectangle (deux clics : coin haut-gauche puis bas-droite)"],
                     horizontal=True)
+    meme_partout = st.checkbox("Outil Mot : sélectionner le même mot partout dans le document", value=True,
+                               key="meme_partout",
+                               help="Un clic sur un mot sélectionne toutes ses occurrences (mot entier, casse ignorée). "
+                                    "Un clic sur un mot déjà sélectionné les désélectionne toutes.")
     mots, source_mots = mots_page(doc, page_clic)
     if not mots:
         st.warning("Cette page n'a pas de texte sélectionnable (scan). Lance l'OCR pour pouvoir cliquer sur les mots, "
@@ -355,7 +365,24 @@ with onglet_clic:
                 dedans = [z for z in S.zones if z["page"] == page_clic and
                           z["rect"][0] <= x <= z["rect"][2] and z["rect"][1] <= y <= z["rect"][3]]
                 m = core.mot_au_point(mots, x, y, tolerance=4)
-                if dedans:
+                if meme_partout and (m or dedans):
+                    mot_cible = m[4] if m else dedans[0]["libelle"]
+                    tous = {n: mots_page(doc, n)[0] for n in range(nb_pages)}
+                    occ = core.occurrences_du_mot(tous, mot_cible)
+                    sans_texte = [n + 1 for n, ms in tous.items() if not ms]
+                    note = f" Pages sans texte lu ignorées : {', '.join(map(str, sans_texte))}." if sans_texte else ""
+                    rects = {(n, tuple(round(v, 2) for v in (r[0] - 0.5, r[1] - 0.5, r[2] + 0.5, r[3] + 0.5))) for n, r in occ}
+                    deja = [z for z in S.zones if (z["page"], z["rect"]) in rects]
+                    if dedans and deja:
+                        S.zones = [z for z in S.zones if z not in deja]
+                        S.resultat = None
+                        S.message = f"« {mot_cible} » désélectionné partout ({len(deja)} occurrence(s))." + note
+                    else:
+                        ajoutes = sum(nouvelle_zone(n, (r[0] - 0.5, r[1] - 0.5, r[2] + 0.5, r[3] + 0.5), "mot", mot_cible)
+                                      for n, r in occ)
+                        pages_touchees = len({n for n, _ in occ})
+                        S.message = f"« {mot_cible} » : {ajoutes} occurrence(s) ajoutée(s) sur {pages_touchees} page(s)." + note
+                elif dedans:
                     # un clic sur une zone déjà choisie la retire (pratique après « tout sélectionner »)
                     S.zones = [z for z in S.zones if z not in dedans]
                     S.resultat = None

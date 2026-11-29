@@ -331,7 +331,7 @@ def mot_au_point(mots, x, y, tolerance=3.0):
     return meilleur if dist <= tolerance else None
 
 
-def image_page(doc, num_page, zoom=1.5, zones=None, mots=None, zone_en_cours=None):
+def image_page(doc, num_page, zoom=1.5, zones=None, mots=None, zone_en_cours=None, propositions=None):
     """Image PIL de la page, avec les zones en rouge et, si fourni, les cadres des mots (bleu)."""
     from PIL import Image, ImageDraw
     page = doc[num_page]
@@ -345,6 +345,10 @@ def image_page(doc, num_page, zoom=1.5, zones=None, mots=None, zone_en_cours=Non
         if z["page"] == num_page:
             x0, y0, x1, y1 = [v * zoom for v in z["rect"]]
             d.rectangle([x0, y0, x1, y1], fill=(239, 83, 80, 110), outline=(239, 83, 80, 255), width=2)
+    for z in propositions or []:
+        if z["page"] == num_page:
+            x0, y0, x1, y1 = [v * zoom for v in z["rect"]]
+            d.rectangle([x0, y0, x1, y1], fill=(255, 170, 0, 90), outline=(255, 170, 0, 255), width=2)
     if zone_en_cours:
         x, y = zone_en_cours
         d.ellipse([x * zoom - 5, y * zoom - 5, x * zoom + 5, y * zoom + 5], fill=(255, 200, 0, 255))
@@ -457,3 +461,18 @@ def regrouper_en_lignes(mots):
         res.append((min(m[0] for m in ms), min(m[1] for m in ms), max(m[2] for m in ms),
                     max(m[3] for m in ms), " ".join(m[4] for m in ms)))
     return res
+
+
+def normaliser_mot(texte):
+    """Forme comparable d'un mot : minuscules, sans ponctuation autour (« Dupont, » = « dupont »)."""
+    return texte.lower().strip(".,;:!?()[]{}«»\"'’ \u00a0")
+
+
+def occurrences_du_mot(mots_par_page, mot):
+    """Toutes les occurrences d'un mot (mot entier, casse et ponctuation ignorées).
+    mots_par_page : {num_page: [(x0,y0,x1,y1,texte), ...]}. Renvoie [(num_page, (x0,y0,x1,y1)), ...]."""
+    cible = normaliser_mot(mot)
+    if not cible:
+        return []
+    return [(n, tuple(w[:4])) for n, mots in mots_par_page.items() for w in mots
+            if normaliser_mot(w[4]) == cible]

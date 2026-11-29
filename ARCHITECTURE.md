@@ -2,7 +2,7 @@
 
 ```
 Caviardage/
-├── app_caviardage.py      PC : application Streamlit (v3.5.0, un PDF + mode lot, port 8503)
+├── app_caviardage.py      PC : application Streamlit (v3.6.0, un PDF + mode lot, port 8503)
 ├── lancer_caviardage.bat  PC : lanceur Windows
 ├── requirements.txt, .streamlit/config.toml
 ├── redaction_core.py      PC : caviardage PyMuPDF, OCR Tesseract, vérification (+ fonctions Streamlit)
