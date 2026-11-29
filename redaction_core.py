@@ -402,3 +402,38 @@ def verifier_zones_detail(chemin_entree, chemin_sortie, zones, expressions=()):
     finally:
         avant_doc.close()
         apres_doc.close()
+
+
+def traiter_fichier_lot(chemin_entree, chemin_sortie, expressions, avec_ocr=False):
+    """
+    Mode lot sur un fichier : cherche les expressions (OCR pour les pages scannees si demande),
+    caviarde, puis verifie en detail. Renvoie
+    {"zones": [...], "verif": {...} ou None, "notes": [...], "produit": bool}.
+    """
+    notes = []
+    mots_ocr = {}
+    doc = pymupdf.open(chemin_entree)
+    try:
+        for n in range(len(doc)):
+            if type_page(doc, n) == "image":
+                if avec_ocr and ocr_disponible():
+                    try:
+                        mots_ocr[n] = mots_ocr_de_la_page(doc, n)
+                        notes.append(f"p.{n + 1} : page scannee lue par OCR (a verifier a l'oeil)")
+                    except Exception as e:
+                        notes.append(f"p.{n + 1} : OCR impossible ({e})")
+                elif avec_ocr:
+                    notes.append(f"p.{n + 1} : page scannee ignoree (OCR indisponible sur ce poste)")
+                else:
+                    notes.append(f"p.{n + 1} : page scannee ignoree (OCR desactive)")
+        zones = zones_par_expressions(doc, expressions, mots_ocr)
+    finally:
+        doc.close()
+    if not zones:
+        return {"zones": [], "verif": None, "notes": notes, "produit": False}
+    par_page = {}
+    for z in zones:
+        par_page.setdefault(z["page"], []).append(z["rect"])
+    appliquer_caviardage(chemin_entree, chemin_sortie, par_page)
+    verif = verifier_zones_detail(chemin_entree, chemin_sortie, zones, expressions)
+    return {"zones": zones, "verif": verif, "notes": notes, "produit": True}

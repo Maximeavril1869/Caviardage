@@ -2,7 +2,7 @@
 
 Outil de caviardage **réel** de PDF (le texte et les pixels sont supprimés, pas seulement recouverts), 100 % local.
 
-- **PC (recommandé)** : application Streamlit `app_caviardage.py` (**v3.0.0**), lancée par `lancer_caviardage.bat`. Recherche de mots, clic sur un mot, rectangle en deux clics, vérification détaillée.
+- **PC (recommandé)** : application Streamlit `app_caviardage.py` (**v3.1.0**), lancée par `lancer_caviardage.bat`. Recherche de mots, clic sur un mot, rectangle en deux clics, mode lot, vérification détaillée.
 - **PC (ancienne version)** : `redaction_gui.py` et `caviardage_lot.py` (Tkinter), conservés.
 - **iPad / iPhone** : PWA dans `ipad/` (MuPDF et Tesseract.js en WebAssembly), installable sur l'écran d'accueil, fonctionne hors ligne. **Version actuelle : 1.0.0.**
 
@@ -11,7 +11,7 @@ Outil de caviardage **réel** de PDF (le texte et les pixels sont supprimés, pa
 pip install --user -r requirements.txt
 lancer_caviardage.bat
 ```
-(ou `python -m streamlit run app_caviardage.py`). Le serveur n'écoute que sur ta machine.
+(ou `python -m streamlit run app_caviardage.py`). Adresse fixe : http://localhost:8503 (port forcé ; le serveur n'écoute que sur ta machine).
 
 Voir `CARNET_DE_BORD.md` (historique) et `ARCHITECTURE.md` (structure).
 

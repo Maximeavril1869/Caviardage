@@ -17,6 +17,11 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 - Ajouts dans `redaction_core.py` ; `requirements.txt`, `.streamlit/config.toml` (thème sombre, serveur local seulement, pas de télémétrie), `lancer_caviardage.bat`.
 - Testé (Streamlit 1.67, Python 3.13, faux PDF, navigateur). **Pas encore testé sur le PC du boulot (Python 3.14).**
 
+## 29/11/2026 — Streamlit 3.1.0
+- Mode lot intégré à l'app (plusieurs PDF, mêmes mots, OCR optionnel, ZIP de sortie, même vérification détaillée par fichier).
+- Port forcé sur 8503, adresse 127.0.0.1 (config.toml + lanceur .bat).
+- Testé (faux PDF texte et scan, OCR compris) ; le chemin Tesseract Windows de `chemin_tesseract.txt` n'existe que sur le PC du boulot.
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.

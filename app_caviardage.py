@@ -5,8 +5,10 @@ Tout reste en local : le serveur n'ecoute que sur cette machine et rien n'est
 envoye sur Internet. Lancement : double-clic sur lancer_caviardage.bat, ou
     python -m streamlit run app_caviardage.py
 """
+import io
 import os
 import tempfile
+import zipfile
 
 import pymupdf
 import streamlit as st
@@ -14,7 +16,7 @@ from streamlit_image_coordinates import streamlit_image_coordinates
 
 import redaction_core as core
 
-APP_VERSION = "3.0.0"
+APP_VERSION = "3.1.0"
 
 st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
 
@@ -85,10 +87,96 @@ def lire_ocr(doc, num_page):
 
 
 # ---------------------------------------------------------------------------
+# Mode lot : plusieurs PDF, une meme liste de mots
+# ---------------------------------------------------------------------------
+def page_lot():
+    st.subheader("Mode lot : masquer les mêmes mots dans plusieurs PDF")
+    fichiers = st.file_uploader("PDF à traiter", type=["pdf"], accept_multiple_files=True, key="lot_fichiers")
+    saisie = st.text_area("Mots ou expressions à masquer (un par ligne)", height=110, key="lot_mots",
+                          placeholder="Dupont\n12 rue des Lilas\nFR76 3000")
+    avec_ocr = st.checkbox("Lire aussi les pages scannées avec l'OCR (plus lent, à vérifier à l'œil)",
+                           value=False, key="lot_ocr")
+    expressions = [l.strip() for l in saisie.splitlines() if l.strip()]
+    if st.button("Caviarder le lot", type="primary", disabled=not (fichiers and expressions)):
+        dossier = tempfile.mkdtemp(prefix="caviardage_lot_")
+        resultats = []
+        barre = st.progress(0.0)
+        for i, f in enumerate(fichiers):
+            entree = os.path.join(dossier, f"{i}_entree.pdf")
+            sortie = os.path.join(dossier, f"{i}_sortie.pdf")
+            with open(entree, "wb") as fh:
+                fh.write(f.getvalue())
+            try:
+                r = core.traiter_fichier_lot(entree, sortie, expressions, avec_ocr)
+                r["octets"] = open(sortie, "rb").read() if r["produit"] else None
+                r["erreur"] = None
+            except Exception as e:
+                r = {"zones": [], "verif": None, "notes": [], "produit": False, "octets": None, "erreur": str(e)}
+            r.update(nom=f.name, sortie=sortie)
+            resultats.append(r)
+            barre.progress((i + 1) / len(fichiers))
+        S.lot = {"resultats": resultats, "expressions": expressions}
+
+    lot = S.get("lot")
+    if not lot:
+        return
+    resultats = lot["resultats"]
+    produits = [r for r in resultats if r["produit"]]
+    st.markdown(f"**{len(produits)} fichier(s) produit(s) sur {len(resultats)}**")
+    if produits:
+        tampon = io.BytesIO()
+        with zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as z:
+            for r in produits:
+                z.writestr(os.path.splitext(r["nom"])[0] + "_caviarde.pdf", r["octets"])
+        st.download_button("Télécharger tout (ZIP)", tampon.getvalue(), file_name="pdf_caviardes.zip",
+                           mime="application/zip", type="primary")
+    for r in resultats:
+        if r["erreur"]:
+            st.error(f"**{r['nom']}** : erreur : {r['erreur']}")
+            continue
+        if not r["produit"]:
+            st.warning(f"**{r['nom']}** : aucune occurrence trouvée, fichier non produit."
+                       + ("  \n" + "  \n".join(r["notes"]) if r["notes"] else ""))
+            continue
+        lignes, restes = r["verif"]["zones"], r["verif"]["expressions"]
+        n_res = sum(l["statut"] == "residuel" for l in lignes)
+        n_img = sum(l["statut"] == "image" for l in lignes)
+        ok = n_res == 0 and not restes
+        titre = f"{'✅' if ok else '⚠️'} {r['nom']} : {len(lignes)} zone(s), {n_res} avec texte encore présent, " \
+                f"{len(restes)} occurrence(s) non couverte(s), {n_img} à regarder à l'œil"
+        with st.expander(titre, expanded=not ok):
+            st.download_button("Télécharger ce PDF", r["octets"], key=f"dl_{r['nom']}_{id(r)}",
+                               file_name=os.path.splitext(r["nom"])[0] + "_caviarde.pdf", mime="application/pdf")
+            for n in r["notes"]:
+                st.caption(n)
+            details = [("Texte encore présent", [l for l in lignes if l["statut"] == "residuel"]),
+                       ("Zones à vérifier à l'œil", [l for l in lignes if l["statut"] == "image"])]
+            for nom_liste, liste in details:
+                for l in liste:
+                    z = l["zone"]
+                    c_txt, c_img = st.columns([2, 3])
+                    c_txt.markdown(f"**{nom_liste}** · page {z['page'] + 1}")
+                    c_txt.code(l["apres"] or z["libelle"])
+                    c_img.image(core.apercu_zone(r["sortie"], z["page"], z["rect"]),
+                                caption=f"Page {z['page'] + 1}, après caviardage")
+            for e in restes:
+                c_txt, c_img = st.columns([2, 3])
+                c_txt.markdown(f"**Occurrence non couverte** · page {e['page'] + 1} · « {e['expr']} »")
+                c_txt.code(e["contexte"])
+                c_img.image(core.apercu_zone(r["sortie"], e["page"], e["rect"]),
+                            caption=f"Page {e['page'] + 1}, après caviardage")
+
+
+# ---------------------------------------------------------------------------
 # En-tete et ouverture
 # ---------------------------------------------------------------------------
 st.title("Caviardage PDF")
 st.caption(f"100 % local · version {APP_VERSION}")
+
+mode_app = st.radio("Mode", ["Un PDF", "Lot de PDF"], horizontal=True, label_visibility="collapsed")
+if mode_app == "Lot de PDF":
+    page_lot()
+    st.stop()
 
 fichier = st.file_uploader("1. Ouvre un PDF", type=["pdf"])
 if fichier is not None and (S.nom != fichier.name or S.chemin is None):
