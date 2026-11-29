@@ -17,7 +17,7 @@ from streamlit_image_coordinates import streamlit_image_coordinates
 
 import redaction_core as core
 
-APP_VERSION = "3.7.0"
+APP_VERSION = "3.7.1"
 
 st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
 
@@ -29,7 +29,7 @@ def init_etat():
     defauts = {
         "chemin": None, "nom": None, "zones": [], "propositions": [], "mots_ocr": {},
         "coin": None, "dernier_clic": None, "resultat": None, "prochain_id": 1,
-        "expressions": [], "regles": None, "message": None,
+        "expressions": [], "regles": None, "message": None, "page_ap_attente": None,
     }
     for k, v in defauts.items():
         st.session_state.setdefault(k, v)
@@ -281,6 +281,16 @@ st.subheader("2. Repère ce qu'il faut masquer")
 onglet_mots, onglet_clic = st.tabs(["Chercher des mots", "Cliquer sur la page"])
 
 with onglet_mots:
+    # --- aperçu du document, comme dans l'onglet « Cliquer sur la page » ---
+    if S.get("page_ap_attente") is not None:
+        S["page_ap"] = S.page_ap_attente + 1
+        S.page_ap_attente = None
+    a1, a2 = st.columns([1, 2])
+    page_ap = a1.number_input("Page", 1, nb_pages, 1, key="page_ap") - 1
+    zoom_ap = a2.slider("Zoom", 1.0, 3.0, 1.6, 0.1, key="zoom_ap")
+    st.caption("Orange = occurrences trouvées par la recherche. Rouge = zones déjà choisies.")
+    st.image(core.image_page(doc, page_ap, zoom_ap, S.zones, propositions=S.propositions))
+
     type_recherche = st.radio("Type de recherche", ["Texte à trouver", "Conditions (commence par, contient…)"],
                               horizontal=True, key="type_recherche")
     par_conditions = type_recherche.startswith("Conditions")
@@ -330,18 +340,15 @@ with onglet_mots:
                               else core.zones_par_expressions(doc, expressions, S.mots_ocr))
             if not S.propositions:
                 S.message = "Aucune occurrence trouvée."
+            else:
+                S.page_ap_attente = min(p["page"] for p in S.propositions)
+            st.rerun()
     if S.propositions:
         st.write(f"**{len(S.propositions)} occurrence(s) trouvée(s)** : sélectionne celles à masquer (par défaut toutes) et désélectionne celles à garder visibles.")
         tableau = [{"Page": p["page"] + 1, "Recherché": p["expr"], "Contexte": p["contexte"]}
                    for p in S.propositions]
         coches = tableau_cochable("props", tableau, "Masquer", True,
                                   tuple((p["page"], p["rect"]) for p in S.propositions))
-        with st.expander("Aperçu du document (occurrences trouvées en orange, zones déjà choisies en rouge)", expanded=True):
-            pages_trouvees = sorted({p["page"] for p in S.propositions})
-            ap1, ap2 = st.columns([1, 3])
-            page_ap = ap1.selectbox("Page", pages_trouvees, format_func=lambda n: f"Page {n + 1}", key="page_apercu")
-            zoom_ap = ap2.slider("Zoom de l'aperçu", 0.8, 2.5, 1.3, 0.1, key="zoom_apercu")
-            st.image(core.image_page(doc, page_ap, zoom_ap, S.zones, propositions=S.propositions))
         if st.button("Ajouter les occurrences sélectionnées aux zones", type="primary"):
             ajoutes = 0
             for p, coche in zip(S.propositions, coches):

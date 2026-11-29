@@ -49,6 +49,9 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 - L'aperçu de l'onglet recherche est déplié par défaut (il était replié, l'utilisateur ne le voyait pas en 3.6.0).
 - Non fait (non demandé) : expressions régulières, formats prêts à l'emploi ; conditions non disponibles dans le mode lot.
 
+## 29/11/2026 — Streamlit 3.7.1 (branche `meme-mot`)
+- Onglet « Chercher des mots » : le document s'affiche en grand au-dessus du bloc de saisie (page, zoom, comme dans « Cliquer sur la page »), sans menu repliable ; il saute à la première page où une occurrence est trouvée.
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.
