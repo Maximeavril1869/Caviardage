@@ -11,7 +11,8 @@ Caviardage/
 ├── verifier_installation.py
 └── ipad/                  PWA (dossier à servir tel quel)
     ├── index.html, style.css      interface
-    ├── app.js                     interface : pages, zones, annuler, lot, sorties
+    ├── app.js                     interface : pages, zones (tableau à cocher, filtres), recherche texte/conditions, même mot partout, annuler groupé, vérification détaillée, lot, sorties
+    ├── outils.js                  fonctions pures : conditions, lignes, mêmes mots, filtre de pages (même logique que la version PC)
     ├── moteur.js                  moteur : MuPDF, mots, recherche, OCR, caviardage, vérification
     ├── sw.js, manifest.webmanifest  hors ligne / installation
     ├── icons/

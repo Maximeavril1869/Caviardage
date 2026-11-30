@@ -43,6 +43,7 @@
         <button id="modeMain">✋ Défiler</button>
       </div>
       <button id="doigt" title="Rectangle au doigt (sinon le doigt fait défiler, le Pencil dessine)">☝︎ Doigt : défile</button>
+      <label class="case inline"><input type="checkbox" id="memePartout" checked> Même mot partout</label>
       <button id="annuler">↶ Annuler</button>
       <button id="retablir">↷ Rétablir</button>
       <button id="ocrPage">OCR de la page</button>
@@ -54,6 +55,46 @@
         <canvas id="cvZones"></canvas>
       </div>
     </div>
+
+    <details class="carte" id="recherche" open>
+      <summary>Chercher des mots</summary>
+      <div class="barre">
+        <div class="modes" role="group" aria-label="Type de recherche">
+          <button id="rechTexte" class="actif">Texte</button>
+          <button id="rechCond">Conditions</button>
+        </div>
+        <label class="case inline"><input type="checkbox" id="rechOcr"> Lire aussi les pages scannées (OCR, plus lent)</label>
+      </div>
+      <div id="blocTexte">
+        <label>Mots ou expressions à chercher (un par ligne)
+          <textarea id="rechMots" rows="3" placeholder="Dupont&#10;12 rue des Lilas"></textarea>
+        </label>
+      </div>
+      <div id="blocCond" class="cache">
+        <div class="barre">
+          <label class="inline">Portée
+            <select id="condPortee"><option>Mots</option><option>Lignes</option></select></label>
+          <label class="inline">Combinaison
+            <select id="condComb"><option>OU</option><option>ET</option></select></label>
+          <label class="case inline"><input type="checkbox" id="condCasse" checked> Ignorer la casse</label>
+        </div>
+        <div id="condListe"></div>
+        <button id="condPlus">+ Condition</button>
+      </div>
+      <div class="barre"><button id="rechLancer" class="principal">Chercher</button>
+        <span id="rechInfo" class="discret"></span></div>
+      <div id="tabRech"></div>
+      <button id="rechAjouter" class="principal cache">Ajouter les occurrences cochées aux zones</button>
+    </details>
+
+    <details class="carte" id="cadreZones" open>
+      <summary id="titreZones">Zones à caviarder (0)</summary>
+      <div id="tabZones"></div>
+      <div class="barre">
+        <button id="zonesRetirer">Retirer les zones cochées</button>
+        <button id="zonesEffacer">Tout effacer</button>
+      </div>
+    </details>
 
     <div class="carte barre">
       <button id="enregistrer" class="principal">Enregistrer le PDF caviardé</button>

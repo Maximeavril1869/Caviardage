@@ -4,7 +4,7 @@ Outil de caviardage **réel** de PDF (le texte et les pixels sont supprimés, pa
 
 - **PC (recommandé)** : application Streamlit `app_caviardage.py` (**v3.5.0**), lancée par `lancer_caviardage.bat`. Recherche de mots, clic sur un mot, rectangle en deux clics, mode lot, « tout sélectionner » (mots ou lignes), vérification détaillée.
 - **PC (ancienne version)** : `redaction_gui.py` et `caviardage_lot.py` (Tkinter), conservés.
-- **iPad / iPhone** : PWA dans `ipad/` (MuPDF et Tesseract.js en WebAssembly), installable sur l'écran d'accueil, fonctionne hors ligne. **Version actuelle : 1.0.1.**
+- **iPad / iPhone** : PWA dans `ipad/` (MuPDF et Tesseract.js en WebAssembly), installable sur l'écran d'accueil, fonctionne hors ligne. **Version actuelle : 1.1.0.** Même mot partout, recherche par conditions, tableau des zones (cases, filtres, tout cocher), vérification détaillée ; le doigt fait défiler, le Pencil dessine.
 
 ## Lancer la version PC
 ```

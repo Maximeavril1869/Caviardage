@@ -42,6 +42,12 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 - Correctif : impossible de faire défiler la page au doigt (le calque de dessin bloquait tous les gestes). Désormais le doigt fait défiler et le Pencil dessine ; le bouton « Doigt » permet de dessiner au doigt. En mode Mot, un simple toucher sélectionne le mot.
 - Constat : les fonctions ajoutées ce jour-là à la version PC (Streamlit 3.5 à 3.7) n'existent pas sur l'iPad.
 
+## 30/11/2026 — iPad 1.1.0 (main)
+- Reprise sur l'iPad des fonctions de la version PC : « Même mot partout » (case dans la barre d'outils, un second toucher retire), recherche par texte ou par conditions (commence par, se termine par, contient, ne contient pas, est exactement ; ET/OU ; mots ou lignes), tableau des zones à cocher avec filtres pages/texte/origine, tout cocher, inverser, retirer, tout effacer, vérification détaillée au caviardage (zone par zone + contre-vérification des expressions et conditions).
+- Annuler / rétablir agit sur l'opération entière (tous les mots d'un « même mot partout » d'un coup).
+- Nouveau fichier `outils.js` (fonctions pures). Testé sous Chromium (toucher, défilement tactile, conditions, rapport) ; pas encore sur un vrai iPad.
+- Limites : les pages scannées ne sont prises en compte par « même mot partout » que si elles ont déjà été lues par OCR ; la contre-vérification des conditions est ignorée si une condition est négative (« ne contient pas »).
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.
