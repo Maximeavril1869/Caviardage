@@ -1,6 +1,6 @@
 import * as M from './moteur.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const $ = (id) => document.getElementById(id);
 
 const etat = { doc: null, octets: null, nom: 'document.pdf', page: 0, nbPages: 0, zoom: 1, mode: 'rect',
@@ -80,7 +80,12 @@ async function afficherPage() {
   const cv = $('cvPage');
   cv.width = r.largeur; cv.height = r.hauteur;
   cv.getContext('2d').drawImage(img, 0, 0);
-  const cz = $('cvZones');
+  $('doigt').onclick = () => {
+  etat.doigt = !etat.doigt;
+  $('zoneVue').classList.toggle('doigt', etat.doigt);
+  $('doigt').textContent = etat.doigt ? '☝︎ Doigt : dessine' : '☝︎ Doigt : défile';
+};
+const cz = $('cvZones');
   cz.width = Math.round(lPt * etat.zoom * dpr); cz.height = Math.round(hPt * etat.zoom * dpr);
   etat.dpr = dpr;
   dessinerZones();
@@ -178,7 +183,8 @@ $('retablir').onclick = () => {
 const cz = $('cvZones');
 cz.addEventListener('pointerdown', (ev) => {
   if (!etat.doc || etat.mode === 'main') return;
-  ev.preventDefault();
+  if (etat.mode === 'rect' && ev.pointerType === 'touch' && !etat.doigt) return;
+  if (ev.pointerType !== 'touch' || etat.doigt) ev.preventDefault();
   cz.setPointerCapture(ev.pointerId);
   etat.debut = pointPdf(ev);
   etat.rect = null;

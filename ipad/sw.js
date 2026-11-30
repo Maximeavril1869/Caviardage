@@ -1,6 +1,6 @@
 /* Service worker : mise en cache pour un usage hors ligne.
    Réseau d'abord (pour recevoir les mises à jour), cache en secours. */
-var CACHE = 'caviardage-ipad-v1.0.0';
+var CACHE = 'caviardage-ipad-v1.0.1';
 var FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'moteur.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/mupdf/mupdf.js', 'vendor/mupdf/mupdf-wasm.js', 'vendor/mupdf/mupdf-wasm.wasm'];

@@ -38,7 +38,8 @@ summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
   height: 62vh; min-height: 320px; -webkit-overflow-scrolling: touch; margin-bottom: 12px; }
 .cadre-page { position: relative; margin: 10px auto; background: #fff; }
 .cadre-page canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-#cvZones { touch-action: none; }
+#cvZones { touch-action: pan-x pan-y pinch-zoom; }
+.vue.doigt #cvZones { touch-action: none; }
 .vue.defiler #cvZones { pointer-events: none; }
 .etat { min-height: 1.4em; margin: 0 0 8px; color: var(--discret); }
 .etat.ok { color: #3ecf8e; }

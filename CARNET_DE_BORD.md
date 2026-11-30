@@ -38,6 +38,10 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 - Résultats de recherche : tout est sélectionné au départ ; zones : rien. Boutons Sélectionner / Désélectionner / Inverser sur les lignes affichées, filtres d'affichage conservés.
 - Testé dans un navigateur : clic = 1 ligne, Maj+clic = 4 lignes.
 
+## 30/11/2026 — iPad 1.0.1 (main)
+- Correctif : impossible de faire défiler la page au doigt (le calque de dessin bloquait tous les gestes). Désormais le doigt fait défiler et le Pencil dessine ; le bouton « Doigt » permet de dessiner au doigt. En mode Mot, un simple toucher sélectionne le mot.
+- Constat : les fonctions ajoutées ce jour-là à la version PC (Streamlit 3.5 à 3.7) n'existent pas sur l'iPad.
+
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
 - Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.
