@@ -17,7 +17,7 @@ from streamlit_image_coordinates import streamlit_image_coordinates
 
 import redaction_core as core
 
-APP_VERSION = "3.5.0"
+APP_VERSION = "3.7.2"
 
 st.set_page_config(page_title="Caviardage PDF", page_icon="▮", layout="wide")
 
@@ -29,7 +29,7 @@ def init_etat():
     defauts = {
         "chemin": None, "nom": None, "zones": [], "propositions": [], "mots_ocr": {},
         "coin": None, "dernier_clic": None, "resultat": None, "prochain_id": 1,
-        "expressions": [], "message": None,
+        "expressions": [], "regles": None, "message": None, "page_ap_attente": None,
     }
     for k, v in defauts.items():
         st.session_state.setdefault(k, v)
@@ -132,7 +132,7 @@ def ouvrir_pdf(fichier):
         st.error(f"Impossible d'ouvrir ce PDF : {e}")
         return
     S.update(chemin=chemin, nom=fichier.name, zones=[], propositions=[], mots_ocr={}, coin=None,
-             dernier_clic=None, resultat=None, expressions=[], message=None)
+             dernier_clic=None, resultat=None, expressions=[], regles=None, message=None)
 
 
 def mots_page(doc, num_page):
@@ -281,22 +281,68 @@ st.subheader("2. Repère ce qu'il faut masquer")
 onglet_mots, onglet_clic = st.tabs(["Chercher des mots", "Cliquer sur la page"])
 
 with onglet_mots:
-    saisie = st.text_area("Mots ou expressions à masquer (un par ligne)", height=110,
-                          placeholder="Dupont\n12 rue des Lilas\nFR76 3000")
+    # --- aperçu du document, comme dans l'onglet « Cliquer sur la page » ---
+    if S.get("page_ap_attente") is not None:
+        S["page_ap"] = S.page_ap_attente + 1
+        S.page_ap_attente = None
+    a1, a2 = st.columns([1, 2])
+    page_ap = a1.number_input("Page", 1, nb_pages, 1, key="page_ap") - 1
+    zoom_ap = a2.slider("Zoom", 1.0, 3.0, 1.6, 0.1, key="zoom_ap")
+    st.caption("Orange = occurrences trouvées par la recherche. Rouge = zones déjà choisies.")
+    st.image(core.image_page(doc, page_ap, zoom_ap, S.zones, propositions=S.propositions))
+
+    type_recherche = st.radio("Type de recherche", ["Texte à trouver", "Conditions (commence par, contient…)"],
+                              horizontal=True, key="type_recherche")
+    par_conditions = type_recherche.startswith("Conditions")
+    if not par_conditions:
+        saisie = st.text_area("Mots ou expressions à masquer (un par ligne)", height=110,
+                              placeholder="Dupont\n12 rue des Lilas\nFR76 3000")
+    else:
+        S.setdefault("nb_cond", 1)
+        st.caption("Chaque condition est testée sur chaque mot ou chaque ligne du document.")
+        for i in range(S.nb_cond):
+            cc1, cc2 = st.columns([1, 2])
+            cc1.selectbox(f"Condition {i + 1}", core.OPERATEURS, key=f"cond_op_{i}")
+            cc2.text_input("Texte", key=f"cond_val_{i}", label_visibility="collapsed" if i else "visible",
+                           placeholder="ex. FR76")
+        bc1, bc2, _ = st.columns([1, 1, 4])
+        if bc1.button("+ Condition"):
+            S.nb_cond += 1
+            st.rerun()
+        if bc2.button("− Condition", disabled=S.nb_cond <= 1):
+            S.nb_cond -= 1
+            st.rerun()
+        r1, r2, r3 = st.columns(3)
+        combinaison = r1.radio("Combiner les conditions", ["OU", "ET"], horizontal=True,
+                               help="OU : au moins une condition vraie. ET : toutes vraies.")
+        portee = r2.radio("Tester chaque", ["Lignes", "Mots"], horizontal=True)
+        ignorer_casse = r3.checkbox("Ignorer majuscules/minuscules", value=True)
     avec_ocr = st.checkbox("Lire aussi les pages scannées avec l'OCR (plus lent)", value=False)
     if st.button("Chercher", type="primary"):
-        expressions = [l.strip() for l in saisie.splitlines() if l.strip()]
-        if not expressions:
-            st.warning("Écris au moins un mot.")
+        if par_conditions:
+            regles = {"conditions": [(S.get(f"cond_op_{i}", core.OPERATEURS[0]), S.get(f"cond_val_{i}", ""))
+                                     for i in range(S.nb_cond)],
+                      "combinaison": combinaison, "portee": portee, "ignorer_casse": ignorer_casse}
+            expressions = None if any(v.strip() for _, v in regles["conditions"]) else []
         else:
-            S.expressions = expressions
+            regles = None
+            expressions = [l.strip() for l in saisie.splitlines() if l.strip()]
+        if expressions == []:
+            st.warning("Écris au moins un mot ou une condition.")
+        else:
+            S.expressions = expressions or []
+            S.regles = regles
             if avec_ocr:
                 for n in range(nb_pages):
                     if core.type_page(doc, n) == "image" and n not in S.mots_ocr:
                         lire_ocr(doc, n)
-            S.propositions = core.zones_par_expressions(doc, expressions, S.mots_ocr)
+            S.propositions = (core.zones_par_conditions(doc, regles, S.mots_ocr) if regles
+                              else core.zones_par_expressions(doc, expressions, S.mots_ocr))
             if not S.propositions:
                 S.message = "Aucune occurrence trouvée."
+            else:
+                S.page_ap_attente = min(p["page"] for p in S.propositions)
+            st.rerun()
     if S.propositions:
         st.write(f"**{len(S.propositions)} occurrence(s) trouvée(s)** : sélectionne celles à masquer (par défaut toutes) et désélectionne celles à garder visibles.")
         tableau = [{"Page": p["page"] + 1, "Recherché": p["expr"], "Contexte": p["contexte"]}
@@ -318,6 +364,10 @@ with onglet_clic:
     zoom = c2.slider("Zoom", 1.0, 3.0, 1.6, 0.1)
     mode = c3.radio("Outil", ["Mot (un clic)", "Rectangle (deux clics : coin haut-gauche puis bas-droite)"],
                     horizontal=True)
+    meme_partout = st.checkbox("Outil Mot : sélectionner le même mot partout dans le document", value=True,
+                               key="meme_partout",
+                               help="Un clic sur un mot sélectionne toutes ses occurrences (mot entier, casse ignorée). "
+                                    "Un clic sur un mot déjà sélectionné les désélectionne toutes.")
     mots, source_mots = mots_page(doc, page_clic)
     if not mots:
         st.warning("Cette page n'a pas de texte sélectionnable (scan). Lance l'OCR pour pouvoir cliquer sur les mots, "
@@ -344,7 +394,7 @@ with onglet_clic:
     img = core.image_page(doc, page_clic, zoom, S.zones,
                           mots if source_mots == "ocr" else None,
                           S.coin[1] if S.coin and S.coin[0] == page_clic else None)
-    clic = streamlit_image_coordinates(img, key=f"clic_{page_clic}_{zoom}_{len(S.zones)}_{S.coin}")
+    clic = streamlit_image_coordinates(img, key=f"clic_{page_clic}_{zoom}")
     if clic and clic.get("x") is not None:
         marque = (page_clic, clic["x"], clic["y"], clic.get("unix_time"))
         if marque != S.dernier_clic:
@@ -355,7 +405,24 @@ with onglet_clic:
                 dedans = [z for z in S.zones if z["page"] == page_clic and
                           z["rect"][0] <= x <= z["rect"][2] and z["rect"][1] <= y <= z["rect"][3]]
                 m = core.mot_au_point(mots, x, y, tolerance=4)
-                if dedans:
+                if meme_partout and (m or dedans):
+                    mot_cible = m[4] if m else dedans[0]["libelle"]
+                    tous = {n: mots_page(doc, n)[0] for n in range(nb_pages)}
+                    occ = core.occurrences_du_mot(tous, mot_cible)
+                    sans_texte = [n + 1 for n, ms in tous.items() if not ms]
+                    note = f" Pages sans texte lu ignorées : {', '.join(map(str, sans_texte))}." if sans_texte else ""
+                    rects = {(n, tuple(round(v, 2) for v in (r[0] - 0.5, r[1] - 0.5, r[2] + 0.5, r[3] + 0.5))) for n, r in occ}
+                    deja = [z for z in S.zones if (z["page"], z["rect"]) in rects]
+                    if dedans and deja:
+                        S.zones = [z for z in S.zones if z not in deja]
+                        S.resultat = None
+                        S.message = f"« {mot_cible} » désélectionné partout ({len(deja)} occurrence(s))." + note
+                    else:
+                        ajoutes = sum(nouvelle_zone(n, (r[0] - 0.5, r[1] - 0.5, r[2] + 0.5, r[3] + 0.5), "mot", mot_cible)
+                                      for n, r in occ)
+                        pages_touchees = len({n for n, _ in occ})
+                        S.message = f"« {mot_cible} » : {ajoutes} occurrence(s) ajoutée(s) sur {pages_touchees} page(s)." + note
+                elif dedans:
                     # un clic sur une zone déjà choisie la retire (pratique après « tout sélectionner »)
                     S.zones = [z for z in S.zones if z not in dedans]
                     S.resultat = None
@@ -409,7 +476,7 @@ if st.button("Caviarder", type="primary", disabled=not S.zones):
         par_page.setdefault(z["page"], []).append(z["rect"])
     with st.spinner("Caviardage et vérification…"):
         core.appliquer_caviardage(S.chemin, sortie, par_page)
-        verif = core.verifier_zones_detail(S.chemin, sortie, S.zones, S.expressions)
+        verif = core.verifier_zones_detail(S.chemin, sortie, S.zones, S.expressions, S.get("regles"))
     with open(sortie, "rb") as f:
         S.resultat = {"octets": f.read(), "verif": verif, "chemin": sortie}
 

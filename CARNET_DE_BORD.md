@@ -1,5 +1,8 @@
 # Carnet de bord — Caviardage
 
+## Où en est le projet (au 06/12/2026)
+- `main` : version PC (Streamlit) **3.7.2** et iPad (PWA) **1.1.0**. Maxime utilise la 3.7.2. Pas de tests automatisés dans le dépôt ; l'iPad n'est pas encore testé sur un vrai appareil.
+
 ## 24/11/2026 — Version PC (existant)
 Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, `caviardage_lot.py`, `verifier_installation.py`. Non exécutés lors de la reprise.
 
@@ -38,6 +41,23 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 - Résultats de recherche : tout est sélectionné au départ ; zones : rien. Boutons Sélectionner / Désélectionner / Inverser sur les lignes affichées, filtres d'affichage conservés.
 - Testé dans un navigateur : clic = 1 ligne, Maj+clic = 4 lignes.
 
+## 29/11/2026 — Streamlit 3.6.0
+- Outil Mot : un clic sélectionne le même mot partout dans le document (mot entier, casse et ponctuation ignorées) ; un clic sur un mot déjà sélectionné le désélectionne partout. Case « même mot partout » (activée par défaut) pour revenir au clic unitaire.
+- Onglet « Chercher des mots » : aperçu du document avec les occurrences trouvées en orange et les zones déjà choisies en rouge (plus de recherche à l'aveugle).
+- Testé dans un navigateur : « Dupont » → 2 occurrences sur 2 pages, 2e clic → 0.
+
+## 29/11/2026 — Streamlit 3.7.0
+- Recherche par conditions : contient, ne contient pas, commence par, ne commence pas par, se termine par, ne se termine pas par, est exactement. Plusieurs conditions combinables en ET / OU, testées sur chaque ligne ou chaque mot, casse ignorable.
+- La contre-vérification après caviardage rejoue les conditions sur le PDF produit.
+- L'aperçu de l'onglet recherche est déplié par défaut (il était replié, l'utilisateur ne le voyait pas en 3.6.0).
+- Non fait (non demandé) : expressions régulières, formats prêts à l'emploi ; conditions non disponibles dans le mode lot.
+
+## 29/11/2026 — Streamlit 3.7.1
+- Onglet « Chercher des mots » : le document s'affiche en grand au-dessus du bloc de saisie (page, zoom, comme dans « Cliquer sur la page »), sans menu repliable ; il saute à la première page où une occurrence est trouvée.
+
+## 29/11/2026 — Streamlit 3.7.2
+- Correctif : après un clic sur la page (outil Mot, même mot partout), la vue ne saute plus sous le document. Cause : la clé du composant de clic changeait à chaque clic (nombre de zones, coin), il était recréé, la page se raccourcissait un instant et le défilement était ramené en arrière. Clé désormais stable (page + zoom). Mesuré : défilement constant, clics répétés au même endroit toujours pris en compte.
+
 ## 30/11/2026 — iPad 1.0.1 (main)
 - Correctif : impossible de faire défiler la page au doigt (le calque de dessin bloquait tous les gestes). Désormais le doigt fait défiler et le Pencil dessine ; le bouton « Doigt » permet de dessiner au doigt. En mode Mot, un simple toucher sélectionne le mot.
 - Constat : les fonctions ajoutées ce jour-là à la version PC (Streamlit 3.5 à 3.7) n'existent pas sur l'iPad.
@@ -50,5 +70,8 @@ Dépôt créé avec 4 modules Python : `redaction_core.py`, `redaction_gui.py`, 
 
 ## À faire
 - Tester sur l'iPad (Safari, installation écran d'accueil, partage vers Fichiers, gros PDF).
-- Activer GitHub Pages, puis fusionner `ipad-pwa` dans `main` après validation.
 - Dépôt rendu public pour GitHub Pages ; mention « Tous droits réservés » retirée (25/11/2026). Les moteurs gardent leur licence (MuPDF AGPL).
+
+## 06/12/2026 — Fusion et mise à jour du carnet
+- Maxime utilise la version PC 3.7.2 : la branche `meme-mot` est fusionnée dans `main`. Seul le carnet était en conflit ; les deux historiques sont gardés. `main` contient désormais **PC 3.7.2 et iPad 1.1.0**. La branche `meme-mot` peut être supprimée par Maxime.
+- Section « À faire » corrigée : GitHub Pages et la fusion de `ipad-pwa` sont faits.
